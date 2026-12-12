@@ -1,0 +1,30 @@
+# Local try-out: PostgreSQL + API. For production use your own managed PostgreSQL, real secrets and HTTPS in front.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rockscart_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
+      POSTGRES_DB: rockscart
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rockscart_owner -d rockscart"]
+      interval: 5s
+      retries: 10
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://rockscart_owner:${DB_OWNER_PASSWORD}@db:5432/rockscart
+      STORAGE_DIR: /app/storage
+    ports:
+      - "3000:3000"
+    volumes:
+      - media:/app/storage
+volumes:
+  dbdata:
+  media:

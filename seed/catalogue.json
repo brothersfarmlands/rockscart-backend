@@ -1,0 +1,4796 @@
+{
+ "categories": [
+  {
+   "slug": "vegetables",
+   "name": "Vegetables",
+   "tagline": "Farm-picked every morning",
+   "image": "assets/categories/veg.webp",
+   "banner": "assets/banners/veg.webp",
+   "tone": "brand"
+  },
+  {
+   "slug": "fruits",
+   "name": "Fruits",
+   "tagline": "Sweet, juicy & seasonal",
+   "image": "assets/categories/fruit.webp",
+   "banner": "assets/banners/fruit.webp",
+   "tone": "sun"
+  },
+  {
+   "slug": "pulses",
+   "name": "Pulses & Oils",
+   "tagline": "Everyday Nutrition, Naturally Pure",
+   "image": "assets/categories/pulses-oils.webp",
+   "banner": "assets/banners/pulses-oils.webp",
+   "tone": "leaf"
+  },
+  {
+   "slug": "rice",
+   "name": "Rice",
+   "tagline": "Aromatic basmati for every meal",
+   "image": "assets/categories/rice.webp",
+   "banner": "assets/banners/rice.webp",
+   "tone": "leaf"
+  }
+ ],
+ "products": [
+  {
+   "id": "tomato",
+   "name": "Tomato (Hybrid)",
+   "localName": "Tamatar",
+   "category": "vegetables",
+   "image": "assets/products/tomato.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 11,
+     "mrp": 13
+    },
+    {
+     "label": "500 g",
+     "price": 20,
+     "mrp": 25
+    },
+    {
+     "label": "1 kg",
+     "price": 38,
+     "mrp": 48
+    }
+   ],
+   "origin": "Nashik, Maharashtra",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [
+    "bestseller",
+    "fresh"
+   ],
+   "rating": 4.6,
+   "description": "Firm, juicy hybrid tomatoes with a tangy-sweet balance. Perfect for curries, chutneys, salads and everyday tadka."
+  },
+  {
+   "id": "potato",
+   "name": "Potato",
+   "localName": "Aloo",
+   "category": "vegetables",
+   "image": "assets/products/potato.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 9,
+     "mrp": 11
+    },
+    {
+     "label": "500 g",
+     "price": 17,
+     "mrp": 21
+    },
+    {
+     "label": "1 kg",
+     "price": 32,
+     "mrp": 40
+    }
+   ],
+   "origin": "Agra, Uttar Pradesh",
+   "shelfLife": "10–12 days",
+   "inStock": true,
+   "tags": [
+    "bestseller"
+   ],
+   "rating": 4.7,
+   "description": "Clean, medium-sized potatoes with a smooth skin. Great for aloo sabzi, parathas, fries and dum aloo."
+  },
+  {
+   "id": "onion",
+   "name": "Onion",
+   "localName": "Pyaz",
+   "category": "vegetables",
+   "image": "assets/products/onion.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 12,
+     "mrp": 15
+    },
+    {
+     "label": "500 g",
+     "price": 22,
+     "mrp": 29
+    },
+    {
+     "label": "1 kg",
+     "price": 42,
+     "mrp": 55
+    }
+   ],
+   "origin": "Lasalgaon, Maharashtra",
+   "shelfLife": "10–14 days",
+   "inStock": true,
+   "tags": [
+    "bestseller",
+    "offer"
+   ],
+   "rating": 4.5,
+   "description": "Crisp red onions with a pungent bite. The base of every Indian kitchen – from biryani to bhaji."
+  },
+  {
+   "id": "ladyfinger",
+   "name": "Lady Finger",
+   "localName": "Bhindi",
+   "category": "vegetables",
+   "image": "assets/products/ladyfinger.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 18,
+     "mrp": 22
+    },
+    {
+     "label": "500 g",
+     "price": 34,
+     "mrp": 42
+    },
+    {
+     "label": "1 kg",
+     "price": 64,
+     "mrp": 80
+    }
+   ],
+   "origin": "Pune, Maharashtra",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [
+    "fresh",
+    "recommended"
+   ],
+   "rating": 4.4,
+   "description": "Tender, bright green okra harvested young. Snaps cleanly – ideal for bhindi masala and kurkuri bhindi."
+  },
+  {
+   "id": "cauliflower",
+   "name": "Cauliflower",
+   "localName": "Phool Gobi",
+   "category": "vegetables",
+   "image": "assets/products/cauliflower.webp",
+   "variants": [
+    {
+     "label": "1 pc (400–600 g)",
+     "price": 35,
+     "mrp": 45
+    },
+    {
+     "label": "2 pcs",
+     "price": 66,
+     "mrp": 90
+    }
+   ],
+   "origin": "Shimla, Himachal Pradesh",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [
+    "fresh",
+    "offer"
+   ],
+   "rating": 4.3,
+   "description": "Compact, creamy-white florets with fresh green leaves. Make aloo gobi, gobi paratha or crispy gobi 65."
+  },
+  {
+   "id": "greenchilli",
+   "name": "Green Chilli",
+   "localName": "Hari Mirch",
+   "category": "vegetables",
+   "image": "assets/products/greenchilli.webp",
+   "variants": [
+    {
+     "label": "100 g",
+     "price": 12,
+     "mrp": 15
+    },
+    {
+     "label": "250 g",
+     "price": 26,
+     "mrp": 35
+    }
+   ],
+   "origin": "Guntur, Andhra Pradesh",
+   "shelfLife": "5–6 days",
+   "inStock": true,
+   "tags": [
+    "recommended"
+   ],
+   "rating": 4.5,
+   "description": "Glossy, medium-hot green chillies that add a fresh kick to dals, sabzis and chutneys."
+  },
+  {
+   "id": "cucumber",
+   "name": "Cucumber",
+   "localName": "Kheera",
+   "category": "vegetables",
+   "image": "assets/products/cucumber.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 11,
+     "mrp": 15
+    },
+    {
+     "label": "500 g",
+     "price": 21,
+     "mrp": 28
+    },
+    {
+     "label": "1 kg",
+     "price": 40,
+     "mrp": 52
+    }
+   ],
+   "origin": "Bengaluru, Karnataka",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [
+    "fresh",
+    "offer"
+   ],
+   "rating": 4.4,
+   "description": "Crunchy, cooling cucumbers with tender seeds. Best for raita, salads and summer snacking."
+  },
+  {
+   "id": "spinach",
+   "name": "Spinach",
+   "localName": "Palak",
+   "category": "vegetables",
+   "image": "assets/products/spinach.webp",
+   "variants": [
+    {
+     "label": "1 bunch (250 g)",
+     "price": 25,
+     "mrp": 30
+    },
+    {
+     "label": "2 bunches",
+     "price": 46,
+     "mrp": 60
+    }
+   ],
+   "origin": "Local farms",
+   "shelfLife": "1–2 days",
+   "inStock": false,
+   "tags": [
+    "fresh"
+   ],
+   "rating": 4.2,
+   "description": "Leafy, iron-rich spinach washed and bunched at the farm. Perfect for palak paneer and dal palak."
+  },
+  {
+   "id": "beetroot",
+   "name": "Beetroot (Chukanadar)",
+   "localName": "Chukanadar",
+   "category": "vegetables",
+   "image": "assets/products/beetroot.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 13,
+     "mrp": 17
+    },
+    {
+     "label": "500 g",
+     "price": 25,
+     "mrp": 32
+    },
+    {
+     "label": "1 kg",
+     "price": 48,
+     "mrp": 60
+    }
+   ],
+   "keywords": [
+    "chukandar",
+    "beet"
+   ],
+   "origin": "Ooty, Tamil Nadu",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Deep-red, earthy-sweet beetroot. Great for salads, juices, halwa and poriyal."
+  },
+  {
+   "id": "mint",
+   "name": "Mint Leaves (Pudina)",
+   "localName": "Pudina",
+   "category": "vegetables",
+   "image": "assets/products/mint.webp",
+   "variants": [
+    {
+     "label": "1 bunch (100 g)",
+     "price": 15,
+     "mrp": 20
+    },
+    {
+     "label": "2 bunches",
+     "price": 28,
+     "mrp": 40
+    }
+   ],
+   "keywords": [
+    "podina",
+    "mint"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fragrant, freshly bunched mint for chutney, raita, chaas and biryani."
+  },
+  {
+   "id": "yellowbellpepper",
+   "name": "Yellow Bell Pepper",
+   "localName": "Peeli Shimla Mirch",
+   "category": "vegetables",
+   "image": "assets/products/yellowbellpepper.webp",
+   "variants": [
+    {
+     "label": "1 pc (200–250 g)",
+     "price": 59,
+     "mrp": 75
+    },
+    {
+     "label": "2 pcs",
+     "price": 112,
+     "mrp": 150
+    }
+   ],
+   "keywords": [
+    "capsicum",
+    "shimla mirch",
+    "yellow capsicum"
+   ],
+   "origin": "Pune, Maharashtra",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Sweet, crunchy yellow bell pepper for salads, stir-fries and pasta."
+  },
+  {
+   "id": "amla",
+   "name": "Amla",
+   "localName": "Indian Gooseberry",
+   "category": "vegetables",
+   "image": "assets/products/amla.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 25,
+     "mrp": 32
+    },
+    {
+     "label": "500 g",
+     "price": 48,
+     "mrp": 61
+    },
+    {
+     "label": "1 kg",
+     "price": 90,
+     "mrp": 115
+    }
+   ],
+   "keywords": [
+    "aamla",
+    "gooseberry",
+    "awla"
+   ],
+   "origin": "Pratapgarh, Uttar Pradesh",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tangy, vitamin C-rich amla for murabba, pickle, juice and chutney."
+  },
+  {
+   "id": "sweetpotato",
+   "name": "Sweet Potato",
+   "localName": "Shakarkandi",
+   "category": "vegetables",
+   "image": "assets/products/sweetpotato.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 16,
+     "mrp": 20
+    },
+    {
+     "label": "500 g",
+     "price": 30,
+     "mrp": 37
+    },
+    {
+     "label": "1 kg",
+     "price": 56,
+     "mrp": 70
+    }
+   ],
+   "keywords": [
+    "shakarkand",
+    "shakarkandi"
+   ],
+   "origin": "Odisha",
+   "shelfLife": "10–14 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Naturally sweet, starchy sweet potatoes – roast them, make chaat or tikki."
+  },
+  {
+   "id": "parwal",
+   "name": "Pointed Gourd (Parmal)",
+   "localName": "Parmal",
+   "category": "vegetables",
+   "image": "assets/products/parwal.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 20,
+     "mrp": 25
+    },
+    {
+     "label": "500 g",
+     "price": 37,
+     "mrp": 48
+    },
+    {
+     "label": "1 kg",
+     "price": 70,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "parwal",
+    "parval",
+    "potol"
+   ],
+   "origin": "Bihar",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tender striped parwal for parwal ki sabzi, bharwa parwal and curries."
+  },
+  {
+   "id": "capsicummix",
+   "name": "Assorted Capsicum (Red, Yellow, Green)",
+   "localName": "Shimla Mirch",
+   "category": "vegetables",
+   "image": "assets/products/capsicummix.webp",
+   "variants": [
+    {
+     "label": "3 pcs (500–600 g)",
+     "price": 129,
+     "mrp": 165
+    }
+   ],
+   "keywords": [
+    "bell pepper",
+    "shimla mirch",
+    "capsicum mix"
+   ],
+   "origin": "Pune, Maharashtra",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "A colourful trio of red, yellow and green capsicums for salads and stir-fries."
+  },
+  {
+   "id": "lettuce",
+   "name": "Green Lettuce",
+   "localName": "Salad Patta",
+   "category": "vegetables",
+   "image": "assets/products/lettuce.webp",
+   "variants": [
+    {
+     "label": "1 pc (150–200 g)",
+     "price": 45,
+     "mrp": 60
+    }
+   ],
+   "keywords": [
+    "salad",
+    "lettuce"
+   ],
+   "origin": "Nilgiris, Tamil Nadu",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Crisp, ruffled green lettuce – perfect for salads, wraps and burgers."
+  },
+  {
+   "id": "karela",
+   "name": "Bitter Gourd (Karela)",
+   "localName": "Karela",
+   "category": "vegetables",
+   "image": "assets/products/karela.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 17,
+     "mrp": 22
+    },
+    {
+     "label": "500 g",
+     "price": 32,
+     "mrp": 41
+    },
+    {
+     "label": "1 kg",
+     "price": 60,
+     "mrp": 78
+    }
+   ],
+   "keywords": [
+    "karela",
+    "bitter melon"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh, bumpy karela for bharwa karela, chips and healthy sabzi."
+  },
+  {
+   "id": "brinjalsmall",
+   "name": "Small Purple Brinjal (Baingan)",
+   "localName": "Baingan",
+   "category": "vegetables",
+   "image": "assets/products/brinjalsmall.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 13,
+     "mrp": 17
+    },
+    {
+     "label": "500 g",
+     "price": 25,
+     "mrp": 32
+    },
+    {
+     "label": "1 kg",
+     "price": 48,
+     "mrp": 60
+    }
+   ],
+   "keywords": [
+    "brinjal",
+    "eggplant",
+    "chhote baingan",
+    "bharwa baingan"
+   ],
+   "origin": "Nashik, Maharashtra",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Small round brinjals, ideal for bharwa baingan and baingan masala."
+  },
+  {
+   "id": "brinjallong",
+   "name": "Long Purple Brinjal (Baingan)",
+   "localName": "Baingan",
+   "category": "vegetables",
+   "image": "assets/products/brinjallong.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 12,
+     "mrp": 16
+    },
+    {
+     "label": "500 g",
+     "price": 23,
+     "mrp": 30
+    },
+    {
+     "label": "1 kg",
+     "price": 44,
+     "mrp": 56
+    }
+   ],
+   "keywords": [
+    "brinjal",
+    "eggplant",
+    "lamba baingan"
+   ],
+   "origin": "Karnataka",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Slender long brinjals with soft seeds for fries, curries and stir-fries."
+  },
+  {
+   "id": "sarsosaag",
+   "name": "Mustard Leaves (Sarso Saag)",
+   "localName": "Sarso Saag",
+   "category": "vegetables",
+   "image": "assets/products/sarsosaag.webp",
+   "variants": [
+    {
+     "label": "1 bunch (500 g)",
+     "price": 35,
+     "mrp": 45
+    },
+    {
+     "label": "1 kg",
+     "price": 65,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "sarson",
+    "sarson ka saag",
+    "mustard greens"
+   ],
+   "origin": "Punjab",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh mustard greens for the winter classic sarson ka saag with makki roti."
+  },
+  {
+   "id": "coriander",
+   "name": "Coriander Bunch (Dhaniya Patta)",
+   "localName": "Dhaniya Patta",
+   "category": "vegetables",
+   "image": "assets/products/coriander.webp",
+   "variants": [
+    {
+     "label": "1 bunch (100 g)",
+     "price": 15,
+     "mrp": 20
+    },
+    {
+     "label": "2 bunches",
+     "price": 28,
+     "mrp": 40
+    }
+   ],
+   "keywords": [
+    "dhania",
+    "dhaniya",
+    "cilantro",
+    "kothmir"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Aromatic fresh coriander to garnish dals, curries and chaats."
+  },
+  {
+   "id": "ginger",
+   "name": "Ginger (Adrak)",
+   "localName": "Adrak",
+   "category": "vegetables",
+   "image": "assets/products/ginger.webp",
+   "variants": [
+    {
+     "label": "100 g",
+     "price": 18,
+     "mrp": 24
+    },
+    {
+     "label": "250 g",
+     "price": 42,
+     "mrp": 55
+    }
+   ],
+   "keywords": [
+    "adrak",
+    "adrakh"
+   ],
+   "origin": "Kerala",
+   "shelfLife": "10–14 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Juicy, pungent ginger for chai, tadka and ginger-garlic paste."
+  },
+  {
+   "id": "lemon",
+   "name": "Lemon",
+   "localName": "Nimbu",
+   "category": "vegetables",
+   "image": "assets/products/lemon.webp",
+   "variants": [
+    {
+     "label": "4 pcs",
+     "price": 20,
+     "mrp": 28
+    },
+    {
+     "label": "8 pcs",
+     "price": 38,
+     "mrp": 56
+    }
+   ],
+   "keywords": [
+    "nimbu",
+    "lime",
+    "neembu"
+   ],
+   "origin": "Andhra Pradesh",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Juicy lemons for nimbu pani, dal, salads and pickles."
+  },
+  {
+   "id": "englishcucumber",
+   "name": "English Cucumber",
+   "localName": "Kheera",
+   "category": "vegetables",
+   "image": "assets/products/englishcucumber.webp",
+   "variants": [
+    {
+     "label": "1 pc (300–350 g)",
+     "price": 35,
+     "mrp": 45
+    },
+    {
+     "label": "2 pcs",
+     "price": 66,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "kheera",
+    "khira",
+    "cucumber"
+   ],
+   "origin": "Pune, Maharashtra",
+   "shelfLife": "5–6 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Long, seedless English cucumber with thin skin – crisp for salads and sandwiches."
+  },
+  {
+   "id": "greencapsicum",
+   "name": "Green Capsicum (Shimla Mirch)",
+   "localName": "Shimla Mirch",
+   "category": "vegetables",
+   "image": "assets/products/greencapsicum.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 20,
+     "mrp": 25
+    },
+    {
+     "label": "500 g",
+     "price": 37,
+     "mrp": 48
+    },
+    {
+     "label": "1 kg",
+     "price": 70,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "capsicum",
+    "bell pepper"
+   ],
+   "origin": "Himachal Pradesh",
+   "shelfLife": "5–6 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Glossy green capsicum for aloo shimla mirch, pizzas and Chinese dishes."
+  },
+  {
+   "id": "orangecarrot",
+   "name": "Orange Carrot (Gajar)",
+   "localName": "Gajar",
+   "category": "vegetables",
+   "image": "assets/products/orangecarrot.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 16,
+     "mrp": 20
+    },
+    {
+     "label": "500 g",
+     "price": 30,
+     "mrp": 37
+    },
+    {
+     "label": "1 kg",
+     "price": 56,
+     "mrp": 70
+    }
+   ],
+   "keywords": [
+    "gajar",
+    "carrot",
+    "ooty carrot"
+   ],
+   "origin": "Ooty, Tamil Nadu",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Sweet, crunchy orange carrots for salads, juices and sabzi."
+  },
+  {
+   "id": "hybridtomato",
+   "name": "Hybrid Tomato",
+   "localName": "Tamatar",
+   "category": "vegetables",
+   "image": "assets/products/hybridtomato.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 10,
+     "mrp": 13
+    },
+    {
+     "label": "500 g",
+     "price": 19,
+     "mrp": 24
+    },
+    {
+     "label": "1 kg",
+     "price": 36,
+     "mrp": 46
+    }
+   ],
+   "keywords": [
+    "tamatar",
+    "tomato"
+   ],
+   "origin": "Kolar, Karnataka",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Firm, uniform hybrid tomatoes with longer shelf life – great for gravies."
+  },
+  {
+   "id": "mushroom",
+   "name": "Button Mushroom",
+   "localName": "Khumbi",
+   "category": "vegetables",
+   "image": "assets/products/mushroom.webp",
+   "variants": [
+    {
+     "label": "1 pack (200 g)",
+     "price": 45,
+     "mrp": 60
+    },
+    {
+     "label": "2 packs",
+     "price": 86,
+     "mrp": 120
+    }
+   ],
+   "keywords": [
+    "khumb",
+    "khumbi",
+    "mushroom"
+   ],
+   "origin": "Sonipat, Haryana",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh white button mushrooms for mushroom masala, pizzas and soups."
+  },
+  {
+   "id": "frenchbeans",
+   "name": "French Beans",
+   "localName": "Beans",
+   "category": "vegetables",
+   "image": "assets/products/frenchbeans.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 22,
+     "mrp": 28
+    },
+    {
+     "label": "500 g",
+     "price": 42,
+     "mrp": 53
+    },
+    {
+     "label": "1 kg",
+     "price": 80,
+     "mrp": 100
+    }
+   ],
+   "keywords": [
+    "fansi",
+    "beans",
+    "green beans"
+   ],
+   "origin": "Bengaluru, Karnataka",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tender stringless French beans for poriyal, pulao and mixed veg."
+  },
+  {
+   "id": "lauki",
+   "name": "Bottle Gourd (Lauki)",
+   "localName": "Lauki",
+   "category": "vegetables",
+   "image": "assets/products/lauki.webp",
+   "variants": [
+    {
+     "label": "1 pc (700 g–1 kg)",
+     "price": 35,
+     "mrp": 45
+    }
+   ],
+   "keywords": [
+    "lauki",
+    "doodhi",
+    "ghiya"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Light, tender lauki for lauki chana dal, kofta and halwa."
+  },
+  {
+   "id": "redcarrot",
+   "name": "Red Carrot (Gajar)",
+   "localName": "Gajar",
+   "category": "vegetables",
+   "image": "assets/products/redcarrot.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 14,
+     "mrp": 18
+    },
+    {
+     "label": "500 g",
+     "price": 27,
+     "mrp": 34
+    },
+    {
+     "label": "1 kg",
+     "price": 50,
+     "mrp": 64
+    }
+   ],
+   "keywords": [
+    "gajar",
+    "delhi carrot",
+    "lal gajar"
+   ],
+   "origin": "Haryana",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Juicy red winter carrots – made for gajar ka halwa and kanji."
+  },
+  {
+   "id": "broccoli",
+   "name": "Broccoli",
+   "localName": "Hari Gobhi",
+   "category": "vegetables",
+   "image": "assets/products/broccoli.webp",
+   "variants": [
+    {
+     "label": "1 pc (250–300 g)",
+     "price": 59,
+     "mrp": 80
+    }
+   ],
+   "keywords": [
+    "hari gobi",
+    "broccoli"
+   ],
+   "origin": "Nilgiris, Tamil Nadu",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh, tight-floret broccoli for stir-fries, soups and salads."
+  },
+  {
+   "id": "garlic",
+   "name": "Garlic (Lehsun)",
+   "localName": "Lehsun",
+   "category": "vegetables",
+   "image": "assets/products/garlic.webp",
+   "variants": [
+    {
+     "label": "100 g",
+     "price": 22,
+     "mrp": 30
+    },
+    {
+     "label": "250 g",
+     "price": 52,
+     "mrp": 70
+    }
+   ],
+   "keywords": [
+    "lahsun",
+    "lasun",
+    "lehsan"
+   ],
+   "origin": "Mandsaur, Madhya Pradesh",
+   "shelfLife": "20–30 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Bold, aromatic garlic bulbs for tadka, chutneys and pickles."
+  },
+  {
+   "id": "methi",
+   "name": "Fenugreek (Methi)",
+   "localName": "Methi",
+   "category": "vegetables",
+   "image": "assets/products/methi.webp",
+   "variants": [
+    {
+     "label": "1 bunch (250 g)",
+     "price": 20,
+     "mrp": 25
+    },
+    {
+     "label": "2 bunches",
+     "price": 38,
+     "mrp": 50
+    }
+   ],
+   "keywords": [
+    "methi",
+    "fenugreek leaves"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "1–2 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh methi leaves for methi paratha, aloo methi and thepla."
+  },
+  {
+   "id": "mooli",
+   "name": "Radish (Mooli)",
+   "localName": "Mooli",
+   "category": "vegetables",
+   "image": "assets/products/mooli.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 10,
+     "mrp": 13
+    },
+    {
+     "label": "500 g",
+     "price": 19,
+     "mrp": 24
+    },
+    {
+     "label": "1 kg",
+     "price": 36,
+     "mrp": 46
+    }
+   ],
+   "keywords": [
+    "muli",
+    "mooli",
+    "radish"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Crisp white radish with leaves for mooli paratha and salads."
+  },
+  {
+   "id": "bhartabrinjal",
+   "name": "Brinjal Bharta (Baingan)",
+   "localName": "Baingan",
+   "category": "vegetables",
+   "image": "assets/products/bhartabrinjal.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 14,
+     "mrp": 18
+    },
+    {
+     "label": "500 g",
+     "price": 27,
+     "mrp": 34
+    },
+    {
+     "label": "1 kg",
+     "price": 50,
+     "mrp": 64
+    }
+   ],
+   "keywords": [
+    "bharta",
+    "bharta baingan",
+    "brinjal",
+    "eggplant"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Large round brinjals with few seeds – ideal for smoky baingan bharta."
+  },
+  {
+   "id": "redbellpepper",
+   "name": "Red Bell Pepper",
+   "localName": "Lal Shimla Mirch",
+   "category": "vegetables",
+   "image": "assets/products/redbellpepper.webp",
+   "variants": [
+    {
+     "label": "1 pc (200–250 g)",
+     "price": 59,
+     "mrp": 75
+    },
+    {
+     "label": "2 pcs",
+     "price": 112,
+     "mrp": 150
+    }
+   ],
+   "keywords": [
+    "capsicum",
+    "shimla mirch",
+    "red capsicum"
+   ],
+   "origin": "Pune, Maharashtra",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Sweet, juicy red bell pepper for salads, pasta and grilling."
+  },
+  {
+   "id": "greenpeas",
+   "name": "Green Peas (Matar)",
+   "localName": "Matar",
+   "category": "vegetables",
+   "image": "assets/products/greenpeas.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 22,
+     "mrp": 28
+    },
+    {
+     "label": "500 g",
+     "price": 42,
+     "mrp": 53
+    },
+    {
+     "label": "1 kg",
+     "price": 80,
+     "mrp": 100
+    }
+   ],
+   "keywords": [
+    "matar",
+    "mutter",
+    "peas"
+   ],
+   "origin": "Jabalpur, Madhya Pradesh",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Sweet green pea pods for matar paneer, pulao and aloo matar."
+  },
+  {
+   "id": "cabbage",
+   "name": "Cabbage (Patta Gobhi)",
+   "localName": "Patta Gobhi",
+   "category": "vegetables",
+   "image": "assets/products/cabbage.webp",
+   "variants": [
+    {
+     "label": "1 pc (500–800 g)",
+     "price": 30,
+     "mrp": 40
+    }
+   ],
+   "keywords": [
+    "patta gobi",
+    "band gobhi",
+    "cabbage"
+   ],
+   "origin": "Karnataka",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Firm green cabbage for sabzi, coleslaw and momos."
+  },
+  {
+   "id": "curryleaves",
+   "name": "Curry Leaves (Kadi Patta)",
+   "localName": "Kadi Patta",
+   "category": "vegetables",
+   "image": "assets/products/curryleaves.webp",
+   "variants": [
+    {
+     "label": "1 bunch (50 g)",
+     "price": 10,
+     "mrp": 15
+    }
+   ],
+   "keywords": [
+    "kadi patta",
+    "kari patta",
+    "curry patta",
+    "meetha neem"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Glossy, aromatic curry leaves for tadka, sambar and poha."
+  },
+  {
+   "id": "springonion",
+   "name": "Spring Onion (Hari Pyaaz)",
+   "localName": "Hari Pyaaz",
+   "category": "vegetables",
+   "image": "assets/products/springonion.webp",
+   "variants": [
+    {
+     "label": "1 bunch (200 g)",
+     "price": 25,
+     "mrp": 32
+    }
+   ],
+   "keywords": [
+    "hara pyaz",
+    "hari pyaz",
+    "scallion"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh spring onions for Chinese dishes, parathas and garnish."
+  },
+  {
+   "id": "sweetcorn",
+   "name": "Sweet Corn (Packet)",
+   "localName": "Makka",
+   "category": "vegetables",
+   "image": "assets/products/sweetcorn.webp",
+   "variants": [
+    {
+     "label": "1 packet (200 g)",
+     "price": 45,
+     "mrp": 55
+    },
+    {
+     "label": "2 packets",
+     "price": 86,
+     "mrp": 110
+    }
+   ],
+   "keywords": [
+    "makka",
+    "makai",
+    "bhutta",
+    "corn"
+   ],
+   "origin": "Karnataka",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Ready-to-cook sweet corn kernels for chaat, soups and salads."
+  },
+  {
+   "id": "broadbeans",
+   "name": "Broad Beans (Sem Phali)",
+   "localName": "Sem Phali",
+   "category": "vegetables",
+   "image": "assets/products/broadbeans.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 20,
+     "mrp": 25
+    },
+    {
+     "label": "500 g",
+     "price": 37,
+     "mrp": 48
+    },
+    {
+     "label": "1 kg",
+     "price": 70,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "sem",
+    "sem phali",
+    "papdi"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Flat, tender sem phali for aloo sem and mixed veg sabzi."
+  },
+  {
+   "id": "arvi",
+   "name": "Arvi",
+   "localName": "Colocasia",
+   "category": "vegetables",
+   "image": "assets/products/arvi.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 17,
+     "mrp": 21
+    },
+    {
+     "label": "500 g",
+     "price": 32,
+     "mrp": 40
+    },
+    {
+     "label": "1 kg",
+     "price": 60,
+     "mrp": 76
+    }
+   ],
+   "keywords": [
+    "arbi",
+    "taro",
+    "colocasia",
+    "arvi"
+   ],
+   "origin": "Uttar Pradesh",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh arvi (taro root) for crispy arbi fry and arbi masala."
+  },
+  {
+   "id": "babypotato",
+   "name": "Baby Potato (Aloo)",
+   "localName": "Aloo",
+   "category": "vegetables",
+   "image": "assets/products/babypotato.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 14,
+     "mrp": 18
+    },
+    {
+     "label": "500 g",
+     "price": 27,
+     "mrp": 34
+    },
+    {
+     "label": "1 kg",
+     "price": 50,
+     "mrp": 64
+    }
+   ],
+   "keywords": [
+    "aloo",
+    "chhote aloo",
+    "potato"
+   ],
+   "origin": "Agra, Uttar Pradesh",
+   "shelfLife": "10–12 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Small, smooth baby potatoes for dum aloo and roasted aloo."
+  },
+  {
+   "id": "babycorn",
+   "name": "Baby Corn",
+   "localName": "Baby Makka",
+   "category": "vegetables",
+   "image": "assets/products/babycorn.webp",
+   "variants": [
+    {
+     "label": "1 pack (200 g)",
+     "price": 40,
+     "mrp": 50
+    }
+   ],
+   "keywords": [
+    "corn",
+    "makka",
+    "baby corn"
+   ],
+   "origin": "Karnataka",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tender, crunchy baby corn for chilli baby corn and stir-fries."
+  },
+  {
+   "id": "drumstick",
+   "name": "Drumstick (Sahjan)",
+   "localName": "Sahjan",
+   "category": "vegetables",
+   "image": "assets/products/drumstick.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 30,
+     "mrp": 40
+    },
+    {
+     "label": "500 g",
+     "price": 56,
+     "mrp": 76
+    }
+   ],
+   "keywords": [
+    "sahjan",
+    "moringa",
+    "saijan",
+    "murungakkai"
+   ],
+   "origin": "Tamil Nadu",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh, fleshy drumsticks for sambar and drumstick curry."
+  },
+  {
+   "id": "tinda",
+   "name": "Round Gourd (Tinda)",
+   "localName": "Tinda",
+   "category": "vegetables",
+   "image": "assets/products/tinda.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 17,
+     "mrp": 22
+    },
+    {
+     "label": "500 g",
+     "price": 32,
+     "mrp": 41
+    },
+    {
+     "label": "1 kg",
+     "price": 60,
+     "mrp": 78
+    }
+   ],
+   "keywords": [
+    "tinda",
+    "tinde",
+    "apple gourd"
+   ],
+   "origin": "Rajasthan",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tender tinda for tinda masala and bharwa tinde."
+  },
+  {
+   "id": "kundru",
+   "name": "Ivy Gourd (Kundru)",
+   "localName": "Kundru",
+   "category": "vegetables",
+   "image": "assets/products/kundru.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 16,
+     "mrp": 20
+    },
+    {
+     "label": "500 g",
+     "price": 30,
+     "mrp": 38
+    },
+    {
+     "label": "1 kg",
+     "price": 56,
+     "mrp": 72
+    }
+   ],
+   "keywords": [
+    "kundru",
+    "tindora",
+    "tondli"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Crunchy kundru for kundru fry and simple sabzi."
+  },
+  {
+   "id": "spongegourd",
+   "name": "Sponge Gourd",
+   "localName": "Gilki",
+   "category": "vegetables",
+   "image": "assets/products/spongegourd.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 14,
+     "mrp": 18
+    },
+    {
+     "label": "500 g",
+     "price": 27,
+     "mrp": 34
+    },
+    {
+     "label": "1 kg",
+     "price": 50,
+     "mrp": 64
+    }
+   ],
+   "keywords": [
+    "gilki",
+    "nenua",
+    "torai",
+    "turai",
+    "tori"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Soft, mild sponge gourd for light sabzi and dal."
+  },
+  {
+   "id": "gwarphali",
+   "name": "Cluster Beans (Gwar Phali)",
+   "localName": "Gwar Phali",
+   "category": "vegetables",
+   "image": "assets/products/gwarphali.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 20,
+     "mrp": 25
+    },
+    {
+     "label": "500 g",
+     "price": 37,
+     "mrp": 48
+    },
+    {
+     "label": "1 kg",
+     "price": 70,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "gawar",
+    "guar",
+    "gwar"
+   ],
+   "origin": "Rajasthan",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tender gwar phali for Rajasthani gwar ki sabzi."
+  },
+  {
+   "id": "rawpapaya",
+   "name": "Raw Papaya (Kacha Papita)",
+   "localName": "Kacha Papita",
+   "category": "vegetables",
+   "image": "assets/products/rawpapaya.webp",
+   "variants": [
+    {
+     "label": "1 pc (800 g–1.2 kg)",
+     "price": 40,
+     "mrp": 52
+    }
+   ],
+   "keywords": [
+    "papita",
+    "kachcha papita",
+    "green papaya"
+   ],
+   "origin": "Andhra Pradesh",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Firm raw papaya for sabzi, salads and papaya chutney."
+  },
+  {
+   "id": "jackfruit",
+   "name": "Jack Fruit (Kathal)",
+   "localName": "Kathal",
+   "category": "vegetables",
+   "image": "assets/products/jackfruit.webp",
+   "variants": [
+    {
+     "label": "500 g (cut)",
+     "price": 45,
+     "mrp": 60
+    },
+    {
+     "label": "1 kg (cut)",
+     "price": 85,
+     "mrp": 115
+    }
+   ],
+   "keywords": [
+    "kathal",
+    "jackfruit",
+    "kathhal"
+   ],
+   "origin": "Kerala",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Raw jackfruit, cut and cleaned – ideal for kathal masala and biryani."
+  },
+  {
+   "id": "gollauki",
+   "name": "Round Bottle Gourd (Gol Lauki)",
+   "localName": "Gol Lauki",
+   "category": "vegetables",
+   "image": "assets/products/gollauki.webp",
+   "variants": [
+    {
+     "label": "1 pc (700 g–1 kg)",
+     "price": 38,
+     "mrp": 48
+    }
+   ],
+   "keywords": [
+    "gol lauki",
+    "lauki",
+    "round lauki"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Round, tender lauki for kofta, raita and sabzi."
+  },
+  {
+   "id": "lotusstem",
+   "name": "Lotus Stem Cut (Kamal Kakdi)",
+   "localName": "Kamal Kakdi",
+   "category": "vegetables",
+   "image": "assets/products/lotusstem.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 60,
+     "mrp": 78
+    },
+    {
+     "label": "500 g",
+     "price": 115,
+     "mrp": 155
+    }
+   ],
+   "keywords": [
+    "kamal kakri",
+    "bhen",
+    "nadru",
+    "lotus root"
+   ],
+   "origin": "Kashmir",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Cleaned lotus stem pieces for nadru yakhni, kofta and chips."
+  },
+  {
+   "id": "rawbanana",
+   "name": "Raw Banana (Kacha Kela)",
+   "localName": "Kacha Kela",
+   "category": "vegetables",
+   "image": "assets/products/rawbanana.webp",
+   "variants": [
+    {
+     "label": "4 pcs",
+     "price": 30,
+     "mrp": 40
+    },
+    {
+     "label": "8 pcs",
+     "price": 56,
+     "mrp": 80
+    }
+   ],
+   "keywords": [
+    "kela",
+    "kachcha kela",
+    "plantain"
+   ],
+   "origin": "Kerala",
+   "shelfLife": "4–6 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Firm green bananas for kele ki sabzi, chips and kofta."
+  },
+  {
+   "id": "ashgourd",
+   "name": "Ash Gourd (Safed Petha)",
+   "localName": "Safed Petha",
+   "category": "vegetables",
+   "image": "assets/products/ashgourd.webp",
+   "variants": [
+    {
+     "label": "1 kg (cut)",
+     "price": 40,
+     "mrp": 52
+    }
+   ],
+   "keywords": [
+    "petha",
+    "kumhra",
+    "winter melon",
+    "white pumpkin"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Mild ash gourd for petha sweet, sambar and healthy juices."
+  },
+  {
+   "id": "freshtamarind",
+   "name": "Imli (Fresh Tamarind)",
+   "localName": "Imli",
+   "category": "vegetables",
+   "image": "assets/products/freshtamarind.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 45,
+     "mrp": 58
+    },
+    {
+     "label": "500 g",
+     "price": 85,
+     "mrp": 110
+    }
+   ],
+   "keywords": [
+    "tamarind",
+    "fresh imli",
+    "imli"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh tamarind pods with tangy pulp for chutneys, rasam and curries."
+  },
+  {
+   "id": "bathua",
+   "name": "Bathua (Lamb's Quarters)",
+   "localName": "Bathua",
+   "category": "vegetables",
+   "image": "assets/products/bathua.webp",
+   "variants": [
+    {
+     "label": "1 bunch (250 g)",
+     "price": 25,
+     "mrp": 32
+    },
+    {
+     "label": "500 g",
+     "price": 45,
+     "mrp": 60
+    }
+   ],
+   "keywords": [
+    "lambs quarters",
+    "lamb's quarters",
+    "chenopodium",
+    "bathua saag"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tender bathua greens for winter saag, parathas and bathua raita."
+  },
+  {
+   "id": "moringaleaves",
+   "name": "Moringa Leaves (Sehjan Ke Patte)",
+   "localName": "Sehjan Ke Patte",
+   "category": "vegetables",
+   "image": "assets/products/moringaleaves.webp",
+   "variants": [
+    {
+     "label": "1 bunch (100 g)",
+     "price": 25,
+     "mrp": 32
+    },
+    {
+     "label": "250 g",
+     "price": 55,
+     "mrp": 70
+    }
+   ],
+   "keywords": [
+    "sahjan ke patte",
+    "sehjan",
+    "drumstick leaves",
+    "moringa greens"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh moringa leaf sprigs for dal, stir-fries and traditional leafy vegetable dishes."
+  },
+  {
+   "id": "radishleaves",
+   "name": "Radish Leaves (Muli Ke Patte)",
+   "localName": "Muli Ke Patte",
+   "category": "vegetables",
+   "image": "assets/products/radishleaves.webp",
+   "variants": [
+    {
+     "label": "1 bunch (250 g)",
+     "price": 20,
+     "mrp": 28
+    },
+    {
+     "label": "500 g",
+     "price": 38,
+     "mrp": 52
+    }
+   ],
+   "keywords": [
+    "mooli ke patte",
+    "radish greens",
+    "muli leaves"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh radish greens for saag, stir-fries and mooli leaf parathas."
+  },
+  {
+   "id": "chanasaag",
+   "name": "Chana Saag (Chickpea Greens)",
+   "localName": "Chana Saag",
+   "category": "vegetables",
+   "image": "assets/products/chanasaag.webp",
+   "variants": [
+    {
+     "label": "1 bunch (250 g)",
+     "price": 30,
+     "mrp": 40
+    },
+    {
+     "label": "500 g",
+     "price": 55,
+     "mrp": 75
+    }
+   ],
+   "keywords": [
+    "chane ka saag",
+    "chana greens",
+    "chickpea leaves"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tender chickpea greens with a gently tangy flavour for seasonal saag and sabzi."
+  },
+  {
+   "id": "pumpkin",
+   "name": "Pumpkin (Kaddu / Kashi Phal)",
+   "localName": "Kaddu / Kashi Phal",
+   "category": "vegetables",
+   "image": "assets/products/pumpkin.webp",
+   "variants": [
+    {
+     "label": "500 g (cut)",
+     "price": 25,
+     "mrp": 32
+    },
+    {
+     "label": "1 kg (cut)",
+     "price": 45,
+     "mrp": 58
+    }
+   ],
+   "keywords": [
+    "kaddu",
+    "kashi phal",
+    "kashiphal",
+    "sitaphal pumpkin"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh cut pumpkin with orange flesh for kaddu sabzi, soups and halwa."
+  },
+  {
+   "id": "kakdi",
+   "name": "Kakdi (Indian Cucumber)",
+   "localName": "Kakdi",
+   "category": "vegetables",
+   "image": "assets/products/kakdi.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 17,
+     "mrp": 22
+    },
+    {
+     "label": "500 g",
+     "price": 32,
+     "mrp": 41
+    },
+    {
+     "label": "1 kg",
+     "price": 60,
+     "mrp": 78
+    }
+   ],
+   "keywords": [
+    "kakri",
+    "kakadi",
+    "indian cucumber",
+    "long melon"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Long, slender Indian cucumbers with a crisp bite for salads, raita and snacking."
+  },
+  {
+   "id": "turnip",
+   "name": "Turnip (Shalgam)",
+   "localName": "Shalgam",
+   "category": "vegetables",
+   "image": "assets/products/turnip.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 14,
+     "mrp": 18
+    },
+    {
+     "label": "500 g",
+     "price": 27,
+     "mrp": 34
+    },
+    {
+     "label": "1 kg",
+     "price": 50,
+     "mrp": 65
+    }
+   ],
+   "keywords": [
+    "shalgam",
+    "shaljam",
+    "turnips"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh white and purple turnips for shalgam sabzi, soups and winter pickles."
+  },
+  {
+   "id": "redcabbage",
+   "name": "Red Cabbage (Lal Gobhi)",
+   "localName": "Lal Gobhi",
+   "category": "vegetables",
+   "image": "assets/products/redcabbage.webp",
+   "variants": [
+    {
+     "label": "1 pc (500–800 g)",
+     "price": 65,
+     "mrp": 85
+    }
+   ],
+   "keywords": [
+    "lal gobi",
+    "purple cabbage",
+    "red cabbage"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Crisp purple-red cabbage with tightly layered leaves for salads, slaw and stir-fries."
+  },
+  {
+   "id": "kohlrabi",
+   "name": "Kohlrabi (Ganth Gobhi)",
+   "localName": "Ganth Gobhi",
+   "category": "vegetables",
+   "image": "assets/products/kohlrabi.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 20,
+     "mrp": 25
+    },
+    {
+     "label": "500 g",
+     "price": 37,
+     "mrp": 48
+    },
+    {
+     "label": "1 kg",
+     "price": 70,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "ganth gobi",
+    "knol khol",
+    "knolkhol",
+    "german turnip"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tender green kohlrabi bulbs for crunchy salads, curries and traditional knol khol dishes."
+  },
+  {
+   "id": "freshredchilli",
+   "name": "Fresh Red Chilli (Lal Mirch)",
+   "localName": "Lal Mirch",
+   "category": "vegetables",
+   "image": "assets/products/freshredchilli.webp",
+   "variants": [
+    {
+     "label": "100 g",
+     "price": 20,
+     "mrp": 28
+    },
+    {
+     "label": "250 g",
+     "price": 45,
+     "mrp": 60
+    }
+   ],
+   "keywords": [
+    "red chili",
+    "red chillies",
+    "lal mirchi",
+    "fresh lal mirch"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh ripe red chillies for spicy chutneys, pickles and colourful tadka."
+  },
+  {
+   "id": "ridgegourd",
+   "name": "Ridge Gourd (Torai)",
+   "localName": "Torai",
+   "category": "vegetables",
+   "image": "assets/products/ridgegourd.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 17,
+     "mrp": 22
+    },
+    {
+     "label": "500 g",
+     "price": 32,
+     "mrp": 41
+    },
+    {
+     "label": "1 kg",
+     "price": 60,
+     "mrp": 78
+    }
+   ],
+   "keywords": [
+    "turai",
+    "tori",
+    "ridged gourd",
+    "luffa",
+    "beerakaya"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh ridge gourds with firm ridged skin and tender flesh for light sabzi and dal."
+  },
+  {
+   "id": "radishpods",
+   "name": "Radish Pods (Segni / Mooli Ki Phali)",
+   "localName": "Segni / Mooli Ki Phali",
+   "category": "vegetables",
+   "image": "assets/products/radishpods.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 22,
+     "mrp": 28
+    },
+    {
+     "label": "500 g",
+     "price": 42,
+     "mrp": 53
+    },
+    {
+     "label": "1 kg",
+     "price": 80,
+     "mrp": 100
+    }
+   ],
+   "keywords": [
+    "segni",
+    "sengri",
+    "singri",
+    "muli ki phali",
+    "mogri",
+    "radish seed pods"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Tender green radish pods with a peppery bite for seasonal sabzi, salads and pickles."
+  },
+  {
+   "id": "greenpeanuts",
+   "name": "Fresh Green Peanuts (Mong Phali)",
+   "localName": "Mong Phali",
+   "category": "vegetables",
+   "image": "assets/products/greenpeanuts.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 55,
+     "mrp": 70
+    },
+    {
+     "label": "1 kg",
+     "price": 105,
+     "mrp": 135
+    }
+   ],
+   "keywords": [
+    "moong phali",
+    "moongphali",
+    "mungfali",
+    "groundnuts",
+    "raw peanuts",
+    "fresh peanuts"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "3–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh raw peanuts in their shells, ready for boiling or cooking. Contains peanuts."
+  },
+  {
+   "id": "freshturmeric",
+   "name": "Fresh Turmeric (Hari Haldi)",
+   "localName": "Hari Haldi",
+   "category": "vegetables",
+   "image": "assets/products/freshturmeric.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 35,
+     "mrp": 45
+    },
+    {
+     "label": "500 g",
+     "price": 65,
+     "mrp": 85
+    }
+   ],
+   "keywords": [
+    "hari haldi",
+    "fresh haldi",
+    "raw turmeric",
+    "kachi haldi",
+    "kachchi haldi"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh turmeric roots with vibrant orange flesh for pickles, curries and seasonal haldi sabzi."
+  },
+  {
+   "id": "freshsoybeans",
+   "name": "Fresh Soybeans (Soyabean)",
+   "localName": "Soyabean",
+   "category": "vegetables",
+   "image": "assets/products/freshsoybeans.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 45,
+     "mrp": 60
+    },
+    {
+     "label": "500 g",
+     "price": 85,
+     "mrp": 115
+    }
+   ],
+   "keywords": [
+    "soyabean",
+    "soybean",
+    "soya bean",
+    "green soybeans",
+    "edamame"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Fresh green soybean pods for steaming and cooking. Remove the shells before eating. Contains soy."
+  },
+  {
+   "id": "sproutedchickpeas",
+   "name": "Sprouted Chickpeas (Ankurit Chana)",
+   "localName": "Ankurit Chana",
+   "category": "vegetables",
+   "image": "assets/products/sproutedchickpeas.webp",
+   "variants": [
+    {
+     "label": "200 g",
+     "price": 35,
+     "mrp": 45
+    },
+    {
+     "label": "500 g",
+     "price": 80,
+     "mrp": 105
+    }
+   ],
+   "keywords": [
+    "ankurit chana",
+    "chana sprouts",
+    "sprouted chana",
+    "chickpea sprouts"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "1–2 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Freshly sprouted chickpeas for cooked chana dishes and stir-fries. Keep refrigerated and cook thoroughly before eating."
+  },
+  {
+   "id": "sproutedmoong",
+   "name": "Sprouted Moong (Ankurit Moong)",
+   "localName": "Ankurit Moong",
+   "category": "vegetables",
+   "image": "assets/products/sproutedmoong.webp",
+   "variants": [
+    {
+     "label": "200 g",
+     "price": 30,
+     "mrp": 40
+    },
+    {
+     "label": "500 g",
+     "price": 70,
+     "mrp": 95
+    }
+   ],
+   "keywords": [
+    "ankurit moong",
+    "moong sprouts",
+    "mung sprouts",
+    "sprouted mung beans",
+    "ankurit mung"
+   ],
+   "origin": "Local farms",
+   "shelfLife": "1–2 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.4,
+   "description": "Freshly sprouted green moong for cooked dishes and stir-fries. Keep refrigerated and cook thoroughly before eating."
+  },
+  {
+   "id": "apple",
+   "name": "Shimla Apple",
+   "localName": "Seb",
+   "category": "fruits",
+   "image": "assets/products/apple.webp",
+   "variants": [
+    {
+     "label": "4 pcs (500–600 g)",
+     "price": 119,
+     "mrp": 149
+    },
+    {
+     "label": "1 kg",
+     "price": 199,
+     "mrp": 260
+    }
+   ],
+   "origin": "Shimla, Himachal Pradesh",
+   "shelfLife": "10–14 days",
+   "inStock": true,
+   "tags": [
+    "bestseller",
+    "recommended"
+   ],
+   "rating": 4.7,
+   "description": "Crisp, sweet Himachali apples with a natural red blush. A healthy everyday snack for the whole family."
+  },
+  {
+   "id": "banana",
+   "name": "Banana (Robusta)",
+   "localName": "Kela",
+   "category": "fruits",
+   "image": "assets/products/banana.webp",
+   "variants": [
+    {
+     "label": "6 pcs",
+     "price": 39,
+     "mrp": 48
+    },
+    {
+     "label": "12 pcs",
+     "price": 72,
+     "mrp": 96
+    }
+   ],
+   "origin": "Jalgaon, Maharashtra",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [
+    "bestseller",
+    "offer"
+   ],
+   "rating": 4.6,
+   "description": "Naturally ripened robusta bananas – soft, sweet and full of energy. Great for breakfast and shakes."
+  },
+  {
+   "id": "orange",
+   "name": "Nagpur Orange",
+   "localName": "Santra",
+   "category": "fruits",
+   "image": "assets/products/orange.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 25,
+     "mrp": 34
+    },
+    {
+     "label": "500 g",
+     "price": 47,
+     "mrp": 64
+    },
+    {
+     "label": "1 kg",
+     "price": 89,
+     "mrp": 120
+    }
+   ],
+   "origin": "Nagpur, Maharashtra",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [
+    "fresh",
+    "offer"
+   ],
+   "rating": 4.5,
+   "description": "Juicy, easy-peel Nagpur oranges bursting with tangy-sweet flavour and vitamin C."
+  },
+  {
+   "id": "mango",
+   "name": "Alphonso Mango",
+   "localName": "Hapus Aam",
+   "category": "fruits",
+   "image": "assets/products/mango.webp",
+   "variants": [
+    {
+     "label": "3 pcs",
+     "price": 249,
+     "mrp": 320
+    },
+    {
+     "label": "6 pcs",
+     "price": 469,
+     "mrp": 640
+    }
+   ],
+   "origin": "Ratnagiri, Maharashtra",
+   "shelfLife": "3–5 days",
+   "inStock": true,
+   "tags": [
+    "fresh",
+    "recommended",
+    "offer"
+   ],
+   "rating": 4.9,
+   "description": "The king of mangoes – carbide-free Ratnagiri Alphonso with rich aroma and buttery, saffron-coloured pulp."
+  },
+  {
+   "id": "papaya",
+   "name": "Papaya",
+   "localName": "Papita",
+   "category": "fruits",
+   "image": "assets/products/papaya.webp",
+   "variants": [
+    {
+     "label": "1 pc (800 g–1.2 kg)",
+     "price": 59,
+     "mrp": 75
+    }
+   ],
+   "origin": "Anand, Gujarat",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [
+    "recommended"
+   ],
+   "rating": 4.3,
+   "description": "Ripe, sweet papaya with soft orange flesh. Gentle on the stomach and great for digestion."
+  },
+  {
+   "id": "grapes",
+   "name": "Green Grapes (Seedless)",
+   "localName": "Angoor",
+   "category": "fruits",
+   "image": "assets/products/grapes.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 69,
+     "mrp": 90
+    },
+    {
+     "label": "1 kg",
+     "price": 129,
+     "mrp": 175
+    }
+   ],
+   "origin": "Nashik, Maharashtra",
+   "shelfLife": "4–6 days",
+   "inStock": true,
+   "tags": [
+    "fresh",
+    "bestseller"
+   ],
+   "rating": 4.6,
+   "description": "Crunchy, seedless Thompson grapes from Nashik vineyards – sweet with a light tang."
+  },
+  {
+   "id": "pomegranate",
+   "name": "Pomegranate (Bhagwa)",
+   "localName": "Anaar",
+   "category": "fruits",
+   "image": "assets/products/pomegranate.webp",
+   "variants": [
+    {
+     "label": "2 pcs (450–550 g)",
+     "price": 109,
+     "mrp": 140
+    },
+    {
+     "label": "1 kg",
+     "price": 199,
+     "mrp": 260
+    }
+   ],
+   "origin": "Solapur, Maharashtra",
+   "shelfLife": "10–12 days",
+   "inStock": true,
+   "tags": [
+    "recommended",
+    "offer"
+   ],
+   "rating": 4.5,
+   "description": "Bhagwa pomegranates with deep ruby arils – sweet, juicy and packed with antioxidants."
+  },
+  {
+   "id": "avocado",
+   "name": "Avocado",
+   "localName": "Makhanphal",
+   "category": "fruits",
+   "image": "assets/products/avocado.webp",
+   "variants": [
+    {
+     "label": "1 pc (180–220 g)",
+     "price": 99,
+     "mrp": 129
+    },
+    {
+     "label": "2 pcs",
+     "price": 189,
+     "mrp": 258
+    }
+   ],
+   "keywords": [
+    "butter fruit",
+    "makhan phal",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Coorg, Karnataka",
+   "shelfLife": "3–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Creamy, buttery avocado for toast, salads and guacamole."
+  },
+  {
+   "id": "dragonfruit",
+   "name": "Dragon Fruit",
+   "localName": "Kamalam",
+   "category": "fruits",
+   "image": "assets/products/dragonfruit.webp",
+   "variants": [
+    {
+     "label": "1 pc (300–400 g)",
+     "price": 79,
+     "mrp": 99
+    },
+    {
+     "label": "2 pcs",
+     "price": 150,
+     "mrp": 198
+    }
+   ],
+   "keywords": [
+    "kamalam",
+    "pitaya",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Gujarat",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Vibrant pink dragon fruit with mildly sweet, seed-speckled flesh."
+  },
+  {
+   "id": "kiwi",
+   "name": "Kiwi",
+   "localName": "Kiwi",
+   "category": "fruits",
+   "image": "assets/products/kiwi.webp",
+   "variants": [
+    {
+     "label": "3 pcs",
+     "price": 75,
+     "mrp": 95
+    },
+    {
+     "label": "6 pcs",
+     "price": 145,
+     "mrp": 190
+    }
+   ],
+   "keywords": [
+    "kiwifruit",
+    "chinese gooseberry",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Imported",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Tangy-sweet green kiwis packed with vitamin C."
+  },
+  {
+   "id": "tendercoconut",
+   "name": "Tender Coconut (Nariyal)",
+   "localName": "Nariyal",
+   "category": "fruits",
+   "image": "assets/products/tendercoconut.webp",
+   "variants": [
+    {
+     "label": "1 coconut",
+     "price": 55,
+     "mrp": 70
+    },
+    {
+     "label": "3 coconuts",
+     "price": 159,
+     "mrp": 210
+    }
+   ],
+   "keywords": [
+    "nariyal pani",
+    "coconut water",
+    "daab",
+    "hara nariyal",
+    "coconut",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Kerala",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Fresh green tender coconut full of sweet, refreshing coconut water."
+  },
+  {
+   "id": "browncoconut",
+   "name": "Brown Coconut (Nariyal)",
+   "localName": "Nariyal",
+   "category": "fruits",
+   "image": "assets/products/browncoconut.webp",
+   "variants": [
+    {
+     "label": "1 coconut",
+     "price": 40,
+     "mrp": 50
+    },
+    {
+     "label": "2 coconuts",
+     "price": 78,
+     "mrp": 100
+    }
+   ],
+   "keywords": [
+    "sukha nariyal",
+    "coconut",
+    "mature coconut",
+    "gola",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Kerala",
+   "shelfLife": "15–20 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Mature brown coconut for chutneys, curries and puja."
+  },
+  {
+   "id": "guava",
+   "name": "Guava (Amrud)",
+   "localName": "Amrud",
+   "category": "fruits",
+   "image": "assets/products/guava.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 22,
+     "mrp": 28
+    },
+    {
+     "label": "500 g",
+     "price": 42,
+     "mrp": 53
+    },
+    {
+     "label": "1 kg",
+     "price": 80,
+     "mrp": 100
+    }
+   ],
+   "keywords": [
+    "amrood",
+    "peru",
+    "jamfal",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Allahabad, Uttar Pradesh",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Crunchy, fragrant guavas – enjoy with a pinch of chaat masala."
+  },
+  {
+   "id": "redgrapes",
+   "name": "Red Grapes",
+   "localName": "Lal Angoor",
+   "category": "fruits",
+   "image": "assets/products/redgrapes.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 79,
+     "mrp": 99
+    },
+    {
+     "label": "1 kg",
+     "price": 150,
+     "mrp": 198
+    }
+   ],
+   "keywords": [
+    "angoor",
+    "grapes",
+    "red globe",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Nashik, Maharashtra",
+   "shelfLife": "4–6 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Juicy, crisp red grapes – sweet and snackable."
+  },
+  {
+   "id": "singhara",
+   "name": "Water Chestnut (Singhara)",
+   "localName": "Singhara",
+   "category": "fruits",
+   "image": "assets/products/singhara.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 20,
+     "mrp": 25
+    },
+    {
+     "label": "500 g",
+     "price": 37,
+     "mrp": 48
+    },
+    {
+     "label": "1 kg",
+     "price": 70,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "singada",
+    "paniphal",
+    "water chestnut",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Bihar",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Fresh water chestnuts with crisp, sweet white kernels – a fasting favourite."
+  },
+  {
+   "id": "dailyapple",
+   "name": "Daily Apple",
+   "localName": "Seb",
+   "category": "fruits",
+   "image": "assets/products/dailyapple.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 39,
+     "mrp": 49
+    },
+    {
+     "label": "500 g",
+     "price": 74,
+     "mrp": 93
+    },
+    {
+     "label": "1 kg",
+     "price": 140,
+     "mrp": 175
+    }
+   ],
+   "keywords": [
+    "seb",
+    "saib",
+    "apple",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Himachal Pradesh",
+   "shelfLife": "10–14 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Everyday crunchy red apples at a great value."
+  },
+  {
+   "id": "chikoo",
+   "name": "Sapota (Chikoo)",
+   "localName": "Chikoo",
+   "category": "fruits",
+   "image": "assets/products/chikoo.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 22,
+     "mrp": 28
+    },
+    {
+     "label": "500 g",
+     "price": 42,
+     "mrp": 53
+    },
+    {
+     "label": "1 kg",
+     "price": 80,
+     "mrp": 100
+    }
+   ],
+   "keywords": [
+    "chiku",
+    "sapota",
+    "sapodilla",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Dahanu, Maharashtra",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Malty-sweet, soft chikoo – great for shakes and snacking."
+  },
+  {
+   "id": "persimmon",
+   "name": "Persimmon (Ramphal)",
+   "localName": "Ramphal",
+   "category": "fruits",
+   "image": "assets/products/persimmon.webp",
+   "variants": [
+    {
+     "label": "2 pcs",
+     "price": 90,
+     "mrp": 115
+    },
+    {
+     "label": "4 pcs",
+     "price": 175,
+     "mrp": 230
+    }
+   ],
+   "keywords": [
+    "ramphal",
+    "japani phal",
+    "persimon",
+    "perimmon",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Himachal Pradesh",
+   "shelfLife": "4–6 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Honey-sweet orange persimmons with a soft, jammy bite."
+  },
+  {
+   "id": "watermelon",
+   "name": "Watermelon (Tarbooz)",
+   "localName": "Tarbooz",
+   "category": "fruits",
+   "image": "assets/products/watermelon.webp",
+   "variants": [
+    {
+     "label": "1 pc (2–3 kg)",
+     "price": 69,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "tarbuj",
+    "tarbooj",
+    "kalingad",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Andhra Pradesh",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Juicy, red and sweet watermelon – the ultimate summer cooler."
+  },
+  {
+   "id": "pear",
+   "name": "Pear (Nashpati)",
+   "localName": "Nashpati",
+   "category": "fruits",
+   "image": "assets/products/pear.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 45,
+     "mrp": 56
+    },
+    {
+     "label": "500 g",
+     "price": 85,
+     "mrp": 106
+    },
+    {
+     "label": "1 kg",
+     "price": 160,
+     "mrp": 200
+    }
+   ],
+   "keywords": [
+    "nashpati",
+    "naspati",
+    "babugosha",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Himachal Pradesh",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Sweet, juicy pears with a soft, buttery texture."
+  },
+  {
+   "id": "pineapple",
+   "name": "Pineapple (Ananas)",
+   "localName": "Ananas",
+   "category": "fruits",
+   "image": "assets/products/pineapple.webp",
+   "variants": [
+    {
+     "label": "1 pc (1–1.3 kg)",
+     "price": 79,
+     "mrp": 99
+    }
+   ],
+   "keywords": [
+    "ananas",
+    "annanas",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Kerala",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Golden, tangy-sweet pineapple for juices, salads and desserts."
+  },
+  {
+   "id": "mosambi",
+   "name": "Sweet Lime (Mosambi)",
+   "localName": "Mosambi",
+   "category": "fruits",
+   "image": "assets/products/mosambi.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 20,
+     "mrp": 25
+    },
+    {
+     "label": "500 g",
+     "price": 37,
+     "mrp": 48
+    },
+    {
+     "label": "1 kg",
+     "price": 70,
+     "mrp": 90
+    }
+   ],
+   "keywords": [
+    "mausambi",
+    "musambi",
+    "sweet lime",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Andhra Pradesh",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Juicy sweet lime – perfect for fresh mosambi juice."
+  },
+  {
+   "id": "plum",
+   "name": "Plum (Aloo Bukhara)",
+   "localName": "Aloo Bukhara",
+   "category": "fruits",
+   "image": "assets/products/plum.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 60,
+     "mrp": 78
+    },
+    {
+     "label": "500 g",
+     "price": 115,
+     "mrp": 155
+    }
+   ],
+   "keywords": [
+    "aloo bukhara",
+    "alubukhara",
+    "plum",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Himachal Pradesh",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Juicy, tangy-sweet red plums."
+  },
+  {
+   "id": "papayafruit",
+   "name": "Papaya (Papita)",
+   "localName": "Papita",
+   "category": "fruits",
+   "image": "assets/products/papayafruit.webp",
+   "variants": [
+    {
+     "label": "1 pc (1–1.5 kg)",
+     "price": 55,
+     "mrp": 70
+    }
+   ],
+   "keywords": [
+    "papita",
+    "papaya",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Andhra Pradesh",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Ripe, sweet papaya with soft orange flesh – great for breakfast."
+  },
+  {
+   "id": "sitaphal",
+   "name": "Custard Apple (Sitaphal)",
+   "localName": "Sitaphal",
+   "category": "fruits",
+   "image": "assets/products/sitaphal.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 79,
+     "mrp": 99
+    },
+    {
+     "label": "1 kg",
+     "price": 150,
+     "mrp": 198
+    }
+   ],
+   "keywords": [
+    "sitafal",
+    "sharifa",
+    "shareefa",
+    "custard apple",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Maharashtra",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Creamy, sweet custard apple – a seasonal delight."
+  },
+  {
+   "id": "kharbooja",
+   "name": "Muskmelon (Kharbooja)",
+   "localName": "Kharbooja",
+   "category": "fruits",
+   "image": "assets/products/kharbooja.webp",
+   "variants": [
+    {
+     "label": "1 pc (1–1.5 kg)",
+     "price": 59,
+     "mrp": 75
+    }
+   ],
+   "keywords": [
+    "kharbuja",
+    "kharbooj",
+    "cantaloupe",
+    "musk melon",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Uttar Pradesh",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Fragrant, sweet muskmelon with juicy orange flesh."
+  },
+  {
+   "id": "rawmango",
+   "name": "Raw Mango (Kacha Aam)",
+   "localName": "Kacha Aam",
+   "category": "fruits",
+   "image": "assets/products/rawmango.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 22,
+     "mrp": 28
+    },
+    {
+     "label": "500 g",
+     "price": 42,
+     "mrp": 53
+    },
+    {
+     "label": "1 kg",
+     "price": 80,
+     "mrp": 100
+    }
+   ],
+   "keywords": [
+    "kairi",
+    "keri",
+    "kaccha aam",
+    "aam",
+    "mango",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Andhra Pradesh",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Sour raw mangoes for aam panna, pickle and chutney."
+  },
+  {
+   "id": "cherry",
+   "name": "Jumbo Cherry",
+   "localName": "Cherry",
+   "category": "fruits",
+   "image": "assets/products/cherry.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 199,
+     "mrp": 249
+    },
+    {
+     "label": "500 g",
+     "price": 389,
+     "mrp": 498
+    }
+   ],
+   "keywords": [
+    "cherries",
+    "cheri",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Kashmir",
+   "shelfLife": "3–4 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Big, glossy, juicy cherries – sweet and seasonal."
+  },
+  {
+   "id": "sunmelon",
+   "name": "Sun Melon",
+   "localName": "Sun Melon",
+   "category": "fruits",
+   "image": "assets/products/sunmelon.webp",
+   "variants": [
+    {
+     "label": "1 pc (1–1.5 kg)",
+     "price": 89,
+     "mrp": 110
+    }
+   ],
+   "keywords": [
+    "melon",
+    "yellow melon",
+    "kharbooja",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Karnataka",
+   "shelfLife": "5–7 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Sunny yellow melon with crisp, mildly sweet flesh."
+  },
+  {
+   "id": "litchi",
+   "name": "Lychee (Litchi)",
+   "localName": "Litchi",
+   "category": "fruits",
+   "image": "assets/products/litchi.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 120,
+     "mrp": 150
+    },
+    {
+     "label": "1 kg",
+     "price": 230,
+     "mrp": 300
+    }
+   ],
+   "keywords": [
+    "lichi",
+    "lychee",
+    "leechi",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Muzaffarpur, Bihar",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Juicy, floral Shahi litchis from Muzaffarpur."
+  },
+  {
+   "id": "anjeer",
+   "name": "Fig (Anjeer)",
+   "localName": "Anjeer",
+   "category": "fruits",
+   "image": "assets/products/anjeer.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 120,
+     "mrp": 150
+    }
+   ],
+   "keywords": [
+    "anjir",
+    "fig",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Pune, Maharashtra",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Fresh, honey-sweet figs with jammy pink centres."
+  },
+  {
+   "id": "strawberry",
+   "name": "Strawberry",
+   "localName": "Strawberry",
+   "category": "fruits",
+   "image": "assets/products/strawberry.webp",
+   "variants": [
+    {
+     "label": "1 box (200 g)",
+     "price": 99,
+     "mrp": 125
+    },
+    {
+     "label": "2 boxes",
+     "price": 189,
+     "mrp": 250
+    }
+   ],
+   "keywords": [
+    "strawberries",
+    "stroberi",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Mahabaleshwar, Maharashtra",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Sweet, juicy Mahabaleshwar strawberries."
+  },
+  {
+   "id": "kinnow",
+   "name": "Kinnow (Indian Mandarin Orange)",
+   "localName": "Kinnow",
+   "category": "fruits",
+   "image": "assets/products/kinnow.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 22,
+     "mrp": 28
+    },
+    {
+     "label": "500 g",
+     "price": 42,
+     "mrp": 53
+    },
+    {
+     "label": "1 kg",
+     "price": 80,
+     "mrp": 100
+    }
+   ],
+   "keywords": [
+    "kinnu",
+    "kinu",
+    "mandarin",
+    "santra",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Punjab",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Juicy, sweet-tangy Kinnow mandarins for fresh juice, fruit salads and everyday snacking."
+  },
+  {
+   "id": "ber",
+   "name": "Ber (Indian Jujube)",
+   "localName": "Ber",
+   "category": "fruits",
+   "image": "assets/products/ber.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 28,
+     "mrp": 35
+    },
+    {
+     "label": "500 g",
+     "price": 53,
+     "mrp": 66
+    },
+    {
+     "label": "1 kg",
+     "price": 100,
+     "mrp": 125
+    }
+   ],
+   "keywords": [
+    "jujube",
+    "bor",
+    "indian ber",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Rajasthan",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Fresh, crisp Indian jujubes with a sweet-tangy bite. Enjoy on their own or with a pinch of chaat masala."
+  },
+  {
+   "id": "jamun",
+   "name": "Jamun (Java Plum)",
+   "localName": "Jamun",
+   "category": "fruits",
+   "image": "assets/products/jamun.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 65,
+     "mrp": 85
+    },
+    {
+     "label": "500 g",
+     "price": 125,
+     "mrp": 165
+    }
+   ],
+   "keywords": [
+    "java plum",
+    "jambul",
+    "black plum",
+    "jambolan",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Maharashtra",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Deep purple, juicy jamun with a distinctive sweet-tart flavour for seasonal snacking and fresh drinks."
+  },
+  {
+   "id": "blueberry",
+   "name": "Blueberry",
+   "localName": "Blueberry",
+   "category": "fruits",
+   "image": "assets/products/blueberry.webp",
+   "variants": [
+    {
+     "label": "125 g",
+     "price": 199,
+     "mrp": 249
+    },
+    {
+     "label": "250 g",
+     "price": 389,
+     "mrp": 498
+    }
+   ],
+   "keywords": [
+    "blueberries",
+    "blue berry",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Imported",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Fresh, plump blueberries with a gently sweet flavour for breakfast bowls, smoothies and desserts."
+  },
+  {
+   "id": "blackberry",
+   "name": "Blackberry",
+   "localName": "Blackberry",
+   "category": "fruits",
+   "image": "assets/products/blackberry.webp",
+   "variants": [
+    {
+     "label": "125 g",
+     "price": 229,
+     "mrp": 289
+    },
+    {
+     "label": "250 g",
+     "price": 449,
+     "mrp": 578
+    }
+   ],
+   "keywords": [
+    "blackberries",
+    "black berry",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Imported",
+   "shelfLife": "2–3 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Juicy, sweet-tart blackberries for snacking, yogurt bowls and homemade berry desserts."
+  },
+  {
+   "id": "cranberry",
+   "name": "Cranberry",
+   "localName": "Cranberry",
+   "category": "fruits",
+   "image": "assets/products/cranberry.webp",
+   "variants": [
+    {
+     "label": "125 g",
+     "price": 249,
+     "mrp": 310
+    },
+    {
+     "label": "250 g",
+     "price": 489,
+     "mrp": 620
+    }
+   ],
+   "keywords": [
+    "cranberries",
+    "cran berry",
+    "fresh cranberry",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Imported",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Fresh, tart red cranberries for sauces, chutneys, baking and refreshing fruit drinks."
+  },
+  {
+   "id": "longan",
+   "name": "Logan Fruit (Longan / Dragon's Eye Fruit)",
+   "localName": "Longan",
+   "category": "fruits",
+   "image": "assets/products/longan.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 149,
+     "mrp": 189
+    },
+    {
+     "label": "500 g",
+     "price": 289,
+     "mrp": 378
+    }
+   ],
+   "keywords": [
+    "logan",
+    "longan",
+    "dragon eye",
+    "dragon's eye",
+    "dragons eye",
+    "dimocarpus longan",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Imported",
+   "shelfLife": "4–5 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Sweet, fragrant longan with a thin brown shell and translucent white flesh. Peel and remove the seed before eating."
+  },
+  {
+   "id": "maltaorange",
+   "name": "Malta Orange (Malta Variety Orange)",
+   "localName": "Malta",
+   "category": "fruits",
+   "image": "assets/products/maltaorange.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 28,
+     "mrp": 36
+    },
+    {
+     "label": "500 g",
+     "price": 53,
+     "mrp": 69
+    },
+    {
+     "label": "1 kg",
+     "price": 100,
+     "mrp": 130
+    }
+   ],
+   "keywords": [
+    "malta",
+    "malta santra",
+    "sweet orange",
+    "pahadi orange",
+    "fruit",
+    "phal"
+   ],
+   "origin": "Uttarakhand",
+   "shelfLife": "7–10 days",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Juicy Malta oranges from the Himalayan foothills, with a refreshing sweet-tangy flavour for juice and snacking."
+  },
+  {
+   "id": "toordal",
+   "name": "Toor Dal (Unpolished)",
+   "localName": "Arhar Dal",
+   "category": "pulses",
+   "image": "assets/products/toordal.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 46,
+     "mrp": 56
+    },
+    {
+     "label": "500 g",
+     "price": 87,
+     "mrp": 105
+    },
+    {
+     "label": "1 kg",
+     "price": 165,
+     "mrp": 199
+    }
+   ],
+   "origin": "Latur, Maharashtra",
+   "shelfLife": "9 months",
+   "inStock": true,
+   "tags": [
+    "bestseller",
+    "offer"
+   ],
+   "rating": 4.7,
+   "description": "Unpolished, double-sorted toor dal that cooks soft and creamy. The heart of everyday dal-chawal and sambar."
+  },
+  {
+   "id": "moongdal",
+   "name": "Moong Dal (Yellow)",
+   "localName": "Dhuli Moong",
+   "category": "pulses",
+   "image": "assets/products/moongdal.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 39,
+     "mrp": 46
+    },
+    {
+     "label": "500 g",
+     "price": 73,
+     "mrp": 87
+    },
+    {
+     "label": "1 kg",
+     "price": 138,
+     "mrp": 165
+    }
+   ],
+   "origin": "Rajasthan",
+   "shelfLife": "9 months",
+   "inStock": true,
+   "tags": [
+    "recommended"
+   ],
+   "rating": 4.6,
+   "description": "Light, easy-to-digest split yellow moong. Ideal for khichdi, moong dal tadka and halwa."
+  },
+  {
+   "id": "masoordal",
+   "name": "Masoor Dal (Red)",
+   "localName": "Lal Masoor",
+   "category": "pulses",
+   "image": "assets/products/masoordal.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 33,
+     "mrp": 39
+    },
+    {
+     "label": "500 g",
+     "price": 63,
+     "mrp": 74
+    },
+    {
+     "label": "1 kg",
+     "price": 118,
+     "mrp": 140
+    }
+   ],
+   "origin": "Madhya Pradesh",
+   "shelfLife": "9 months",
+   "inStock": true,
+   "tags": [
+    "fresh",
+    "offer"
+   ],
+   "rating": 4.5,
+   "description": "Quick-cooking red lentils with a mild, earthy taste. Ready in minutes for a comforting bowl of dal."
+  },
+  {
+   "id": "chanadal",
+   "name": "Chana Dal",
+   "localName": "Chane ki Dal",
+   "category": "pulses",
+   "image": "assets/products/chanadal.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 27,
+     "mrp": 34
+    },
+    {
+     "label": "500 g",
+     "price": 52,
+     "mrp": 64
+    },
+    {
+     "label": "1 kg",
+     "price": 98,
+     "mrp": 120
+    }
+   ],
+   "origin": "Madhya Pradesh",
+   "shelfLife": "9 months",
+   "inStock": true,
+   "tags": [
+    "recommended"
+   ],
+   "rating": 4.5,
+   "description": "Nutty, golden split Bengal gram. Use for chana dal fry, dal pakwan and besan-style snacks."
+  },
+  {
+   "id": "uraddal",
+   "name": "Urad Dal (Split)",
+   "localName": "Urad Chilka",
+   "category": "pulses",
+   "image": "assets/products/uraddal.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 40,
+     "mrp": 48
+    },
+    {
+     "label": "500 g",
+     "price": 75,
+     "mrp": 90
+    },
+    {
+     "label": "1 kg",
+     "price": 142,
+     "mrp": 170
+    }
+   ],
+   "origin": "Andhra Pradesh",
+   "shelfLife": "9 months",
+   "inStock": true,
+   "tags": [
+    "fresh"
+   ],
+   "rating": 4.4,
+   "description": "Split black gram for fluffy idlis, crisp dosas, medu vada and rich dal makhani."
+  },
+  {
+   "id": "rajma",
+   "name": "Rajma (Red Kidney Beans)",
+   "localName": "Rajma",
+   "category": "pulses",
+   "image": "assets/products/rajma.webp",
+   "variants": [
+    {
+     "label": "250 g",
+     "price": 44,
+     "mrp": 53
+    },
+    {
+     "label": "500 g",
+     "price": 83,
+     "mrp": 101
+    },
+    {
+     "label": "1 kg",
+     "price": 156,
+     "mrp": 190
+    }
+   ],
+   "origin": "Jammu & Kashmir",
+   "shelfLife": "12 months",
+   "inStock": true,
+   "tags": [
+    "bestseller",
+    "recommended"
+   ],
+   "rating": 4.8,
+   "description": "Plump, deep-red kidney beans that cook soft and creamy – made for Sunday rajma-chawal."
+  },
+  {
+   "id": "masoorredlentils",
+   "name": "Masoor (Red Lentils)",
+   "localName": "Lal Masoor",
+   "category": "pulses",
+   "image": "assets/products/masoorredlentils.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 70,
+     "mrp": 88
+    },
+    {
+     "label": "1 kg",
+     "price": 135,
+     "mrp": 165
+    }
+   ],
+   "keywords": [
+    "masoor",
+    "masur",
+    "red lentils",
+    "lal masoor",
+    "masoor dal",
+    "pulses"
+   ],
+   "origin": "Madhya Pradesh",
+   "shelfLife": "9 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Quick-cooking red lentils with a mild, earthy flavour – ideal for everyday dal, soups and khichdi."
+  },
+  {
+   "id": "arhartoordal",
+   "name": "Arhar (Toor Dal)",
+   "localName": "Arhar Dal",
+   "category": "pulses",
+   "image": "assets/products/arhartoordal.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 90,
+     "mrp": 110
+    },
+    {
+     "label": "1 kg",
+     "price": 175,
+     "mrp": 210
+    }
+   ],
+   "keywords": [
+    "arhar",
+    "arhar dal",
+    "toor dal",
+    "tur dal",
+    "tuvar dal",
+    "pigeon peas",
+    "pulses"
+   ],
+   "origin": "Latur, Maharashtra",
+   "shelfLife": "9 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.6,
+   "description": "Protein-rich arhar dal that cooks soft and creamy for dal fry, sambar and everyday dal-chawal."
+  },
+  {
+   "id": "moongchilka",
+   "name": "Moong Chilka (Split Green Gram with Skin)",
+   "localName": "Moong Chilka",
+   "category": "pulses",
+   "image": "assets/products/moongchilka.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 80,
+     "mrp": 98
+    },
+    {
+     "label": "1 kg",
+     "price": 155,
+     "mrp": 190
+    }
+   ],
+   "keywords": [
+    "moong chilka",
+    "chilka moong",
+    "split green gram",
+    "green moong dal",
+    "moong dal chilka",
+    "pulses"
+   ],
+   "origin": "Rajasthan",
+   "shelfLife": "9 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Split green moong with its flavourful skin intact – a wholesome choice for dal, khichdi and cheela."
+  },
+  {
+   "id": "kalachana",
+   "name": "Kala Chana (Black Chickpeas)",
+   "localName": "Kala Chana",
+   "category": "pulses",
+   "image": "assets/products/kalachana.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 65,
+     "mrp": 82
+    },
+    {
+     "label": "1 kg",
+     "price": 125,
+     "mrp": 155
+    }
+   ],
+   "keywords": [
+    "kala chana",
+    "kale chane",
+    "black chickpeas",
+    "brown chana",
+    "chana",
+    "pulses"
+   ],
+   "origin": "Madhya Pradesh",
+   "shelfLife": "12 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.6,
+   "description": "Firm, nutty black chickpeas for chana masala, salads, sprouts and festive Ashtami prasad."
+  },
+  {
+   "id": "moongsabut",
+   "name": "Moong Sabut (Whole Green Gram)",
+   "localName": "Sabut Moong",
+   "category": "pulses",
+   "image": "assets/products/moongsabut.webp",
+   "variants": [
+    {
+     "label": "500 g",
+     "price": 78,
+     "mrp": 96
+    },
+    {
+     "label": "1 kg",
+     "price": 150,
+     "mrp": 185
+    }
+   ],
+   "keywords": [
+    "moong sabut",
+    "sabut moong",
+    "whole moong",
+    "whole green gram",
+    "green mung beans",
+    "hari moong",
+    "pulses"
+   ],
+   "origin": "Rajasthan",
+   "shelfLife": "9 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Whole green gram with skins intact – perfect for sprouting, moong curry, khichdi and hearty salads."
+  },
+  {
+   "id": "sesameoil",
+   "name": "Sesame Oil (Til Oil)",
+   "localName": "Til Oil",
+   "category": "pulses",
+   "image": "assets/products/sesameoil.webp",
+   "variants": [
+    {
+     "label": "500 ml",
+     "price": 165,
+     "mrp": 195
+    },
+    {
+     "label": "1 L",
+     "price": 320,
+     "mrp": 380
+    }
+   ],
+   "keywords": [
+    "til",
+    "til oil",
+    "til ka tel",
+    "sesame",
+    "gingelly oil",
+    "oil",
+    "tel",
+    "cooking oil",
+    "edible oil",
+    "oils"
+   ],
+   "origin": "Gujarat",
+   "shelfLife": "12 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Golden sesame oil with a nutty aroma for tadka, pickles and traditional cooking. Contains sesame."
+  },
+  {
+   "id": "mustardoil",
+   "name": "Mustard Oil (Sarso Oil)",
+   "localName": "Sarso Oil",
+   "category": "pulses",
+   "image": "assets/products/mustardoil.webp",
+   "variants": [
+    {
+     "label": "500 ml",
+     "price": 95,
+     "mrp": 115
+    },
+    {
+     "label": "1 L",
+     "price": 185,
+     "mrp": 220
+    }
+   ],
+   "keywords": [
+    "sarso",
+    "sarson",
+    "sarso oil",
+    "sarson ka tel",
+    "mustard",
+    "kachi ghani",
+    "oil",
+    "tel",
+    "cooking oil",
+    "edible oil",
+    "oils"
+   ],
+   "origin": "Rajasthan",
+   "shelfLife": "12 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.6,
+   "description": "Pungent golden-yellow mustard oil for sabzi, fish curries and achaar. Contains mustard."
+  },
+  {
+   "id": "groundnutoil",
+   "name": "Groundnut Oil (Moongfali Oil)",
+   "localName": "Moongfali Oil",
+   "category": "pulses",
+   "image": "assets/products/groundnutoil.webp",
+   "variants": [
+    {
+     "label": "500 ml",
+     "price": 125,
+     "mrp": 150
+    },
+    {
+     "label": "1 L",
+     "price": 240,
+     "mrp": 285
+    }
+   ],
+   "keywords": [
+    "moongfali",
+    "moongphali",
+    "mungfali",
+    "moongfali oil",
+    "groundnut",
+    "peanut oil",
+    "oil",
+    "tel",
+    "cooking oil",
+    "edible oil",
+    "oils"
+   ],
+   "origin": "Gujarat",
+   "shelfLife": "12 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Clear groundnut oil with a mild, nutty taste for frying and everyday cooking. Contains peanuts."
+  },
+  {
+   "id": "sunfloweroil",
+   "name": "Sunflower Oil (Surajmukhi Oil)",
+   "localName": "Surajmukhi Oil",
+   "category": "pulses",
+   "image": "assets/products/sunfloweroil.webp",
+   "variants": [
+    {
+     "label": "500 ml",
+     "price": 85,
+     "mrp": 100
+    },
+    {
+     "label": "1 L",
+     "price": 160,
+     "mrp": 190
+    }
+   ],
+   "keywords": [
+    "surajmukhi",
+    "surajmukhi oil",
+    "sunflower",
+    "suryamukhi",
+    "oil",
+    "tel",
+    "cooking oil",
+    "edible oil",
+    "oils"
+   ],
+   "origin": "Karnataka",
+   "shelfLife": "12 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Light golden sunflower oil for everyday frying, sautéing and baking."
+  },
+  {
+   "id": "everydaybasmati",
+   "name": "Everyday Basmati Rice",
+   "localName": "Rozana Basmati Chawal",
+   "category": "rice",
+   "image": "assets/products/everydaybasmati.webp",
+   "variants": [
+    {
+     "label": "1 kg",
+     "price": 89,
+     "mrp": 110
+    },
+    {
+     "label": "5 kg",
+     "price": 425,
+     "mrp": 525
+    },
+    {
+     "label": "10 kg",
+     "price": 829,
+     "mrp": 1040
+    }
+   ],
+   "keywords": [
+    "everyday basmati",
+    "daily basmati",
+    "basmati rice",
+    "chawal",
+    "chaval",
+    "rice"
+   ],
+   "origin": "Karnal, Haryana",
+   "shelfLife": "12 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.5,
+   "description": "Long-grain basmati for dependable everyday meals, from steamed rice and pulao to jeera rice."
+  },
+  {
+   "id": "superbasmati",
+   "name": "Super Basmati Rice",
+   "localName": "Super Basmati Chawal",
+   "category": "rice",
+   "image": "assets/products/superbasmati.webp",
+   "variants": [
+    {
+     "label": "1 kg",
+     "price": 119,
+     "mrp": 145
+    },
+    {
+     "label": "5 kg",
+     "price": 575,
+     "mrp": 700
+    },
+    {
+     "label": "10 kg",
+     "price": 1129,
+     "mrp": 1380
+    }
+   ],
+   "keywords": [
+    "super basmati",
+    "super basmati rice",
+    "basmati rice",
+    "chawal",
+    "chaval",
+    "rice"
+   ],
+   "origin": "Karnal, Haryana",
+   "shelfLife": "18 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.7,
+   "description": "Extra-long, aromatic basmati grains that cook fluffy and separate – great for pulao and special dinners."
+  },
+  {
+   "id": "premiumbasmati",
+   "name": "Premium Basmati Rice",
+   "localName": "Premium Basmati Chawal",
+   "category": "rice",
+   "image": "assets/products/premiumbasmati.webp",
+   "variants": [
+    {
+     "label": "1 kg",
+     "price": 149,
+     "mrp": 185
+    },
+    {
+     "label": "5 kg",
+     "price": 725,
+     "mrp": 900
+    },
+    {
+     "label": "10 kg",
+     "price": 1425,
+     "mrp": 1775
+    }
+   ],
+   "keywords": [
+    "premium basmati",
+    "premium basmati rice",
+    "aged basmati",
+    "basmati rice",
+    "chawal",
+    "chaval",
+    "rice"
+   ],
+   "origin": "Karnal, Haryana",
+   "shelfLife": "24 months",
+   "inStock": true,
+   "tags": [],
+   "rating": 4.8,
+   "description": "Premium aged basmati with exceptional aroma and extra-long grains – made for biryani and celebratory meals."
+  }
+ ],
+ "banners": [
+  {
+   "id": "v1",
+   "label": "VIDEO",
+   "title": "RocksCart fresh picks video",
+   "subtitle": "",
+   "cta": "",
+   "image": "assets/banners/promo-poster.webp",
+   "category": "vegetables",
+   "tone": "brand",
+   "video": "assets/banners/promo.mp4"
+  },
+  {
+   "id": "b1",
+   "label": "FLAT 20% OFF",
+   "title": "Fresh veggies,\npicked at dawn",
+   "subtitle": "Delivered in 15 minutes",
+   "cta": "Shop Now",
+   "image": "assets/banners/veg.webp",
+   "category": "vegetables",
+   "tone": "brand"
+  },
+  {
+   "id": "b2",
+   "label": "MANGO MANIA",
+   "title": "Alphonso is\nback in season",
+   "subtitle": "Up to 27% off on fruits",
+   "cta": "Shop Now",
+   "image": "assets/banners/fruit.webp",
+   "category": "fruits",
+   "tone": "sun"
+  },
+  {
+   "id": "b3",
+   "label": "DALS + 4 OILS",
+   "title": "Pulses & Oils",
+   "subtitle": "Everyday Nutrition, Naturally Pure",
+   "cta": "Shop Now",
+   "image": "assets/banners/pulses-oils.webp",
+   "category": "pulses",
+   "tone": "leaf"
+  },
+  {
+   "id": "b4",
+   "label": "BASMATI BOUNTY",
+   "title": "Aged basmati,\nnow in 10 kg",
+   "subtitle": "Everyday, Super & Premium",
+   "cta": "Shop Now",
+   "image": "assets/banners/rice.webp",
+   "category": "rice",
+   "tone": "sun"
+  }
+ ],
+ "popularSearches": [
+  "Tomato",
+  "Onion",
+  "Mango",
+  "Toor Dal",
+  "Banana",
+  "Rajma"
+ ],
+ "subcategories": [
+  {
+   "id": "seasonal",
+   "name": "Seasonal Vegetables",
+   "category": "vegetables",
+   "productIds": [
+    "greenpeas",
+    "redcarrot",
+    "orangecarrot",
+    "mooli",
+    "turnip",
+    "cauliflower",
+    "cabbage",
+    "beetroot",
+    "sweetpotato",
+    "amla",
+    "kohlrabi",
+    "radishpods",
+    "greenpeanuts",
+    "freshturmeric",
+    "freshtamarind",
+    "rawpapaya",
+    "jackfruit",
+    "lotusstem",
+    "sweetcorn"
+   ]
+  },
+  {
+   "id": "daily",
+   "name": "Daily Essentials",
+   "category": "vegetables",
+   "productIds": [
+    "tomato",
+    "potato",
+    "onion",
+    "hybridtomato",
+    "ginger",
+    "garlic",
+    "lemon",
+    "greenchilli",
+    "cucumber",
+    "coriander",
+    "babypotato",
+    "freshredchilli",
+    "ladyfinger",
+    "brinjalsmall",
+    "brinjallong",
+    "bhartabrinjal",
+    "greencapsicum",
+    "arvi",
+    "rawbanana"
+   ]
+  },
+  {
+   "id": "leafy",
+   "name": "Leafy & Herbs",
+   "category": "vegetables",
+   "productIds": [
+    "spinach",
+    "mint",
+    "lettuce",
+    "sarsosaag",
+    "methi",
+    "curryleaves",
+    "springonion",
+    "bathua",
+    "moringaleaves",
+    "radishleaves",
+    "chanasaag"
+   ]
+  },
+  {
+   "id": "gourds",
+   "name": "Gourds & Pumpkin",
+   "category": "vegetables",
+   "productIds": [
+    "lauki",
+    "karela",
+    "parwal",
+    "tinda",
+    "kundru",
+    "spongegourd",
+    "gollauki",
+    "ashgourd",
+    "pumpkin",
+    "ridgegourd",
+    "kakdi"
+   ]
+  },
+  {
+   "id": "beans",
+   "name": "Beans & Sprouts",
+   "category": "vegetables",
+   "productIds": [
+    "frenchbeans",
+    "broadbeans",
+    "gwarphali",
+    "drumstick",
+    "freshsoybeans",
+    "sproutedchickpeas",
+    "sproutedmoong"
+   ]
+  },
+  {
+   "id": "exotic",
+   "name": "Premium & Exotic",
+   "category": "vegetables",
+   "productIds": [
+    "broccoli",
+    "mushroom",
+    "babycorn",
+    "redbellpepper",
+    "yellowbellpepper",
+    "capsicummix",
+    "redcabbage",
+    "englishcucumber"
+   ]
+  },
+  {
+   "id": "seasonal",
+   "name": "Seasonal Fruits",
+   "category": "fruits",
+   "productIds": [
+    "mango",
+    "watermelon",
+    "kharbooja",
+    "litchi",
+    "rawmango",
+    "sitaphal",
+    "chikoo",
+    "singhara",
+    "ber",
+    "jamun",
+    "plum",
+    "sunmelon",
+    "pineapple",
+    "anjeer",
+    "persimmon"
+   ]
+  },
+  {
+   "id": "daily",
+   "name": "Daily Fruits",
+   "category": "fruits",
+   "productIds": [
+    "apple",
+    "banana",
+    "papaya",
+    "dailyapple",
+    "guava",
+    "pomegranate",
+    "papayafruit",
+    "tendercoconut",
+    "browncoconut",
+    "pear"
+   ]
+  },
+  {
+   "id": "citrus",
+   "name": "Citrus",
+   "category": "fruits",
+   "productIds": [
+    "orange",
+    "mosambi",
+    "kinnow",
+    "maltaorange"
+   ]
+  },
+  {
+   "id": "berries",
+   "name": "Grapes & Berries",
+   "category": "fruits",
+   "productIds": [
+    "grapes",
+    "redgrapes",
+    "strawberry",
+    "blueberry",
+    "blackberry",
+    "cranberry",
+    "cherry"
+   ]
+  },
+  {
+   "id": "exotic",
+   "name": "Premium & Exotic",
+   "category": "fruits",
+   "productIds": [
+    "avocado",
+    "dragonfruit",
+    "kiwi",
+    "longan"
+   ]
+  },
+  {
+   "id": "dals",
+   "name": "Dals",
+   "category": "pulses",
+   "productIds": [
+    "toordal",
+    "moongdal",
+    "masoordal",
+    "chanadal",
+    "uraddal",
+    "arhartoordal",
+    "moongchilka"
+   ]
+  },
+  {
+   "id": "whole",
+   "name": "Whole Pulses",
+   "category": "pulses",
+   "productIds": [
+    "rajma",
+    "kalachana",
+    "moongsabut",
+    "masoorredlentils"
+   ]
+  },
+  {
+   "id": "oils",
+   "name": "Edible Oils",
+   "category": "pulses",
+   "productIds": [
+    "sesameoil",
+    "mustardoil",
+    "groundnutoil",
+    "sunfloweroil"
+   ]
+  },
+  {
+   "id": "basmati",
+   "name": "Basmati Rice",
+   "category": "rice",
+   "productIds": [
+    "everydaybasmati",
+    "superbasmati",
+    "premiumbasmati"
+   ]
+  }
+ ],
+ "varietyGroups": [
+  {
+   "name": "Tomato",
+   "productIds": [
+    "tomato",
+    "hybridtomato"
+   ]
+  },
+  {
+   "name": "Potato",
+   "productIds": [
+    "potato",
+    "babypotato",
+    "sweetpotato"
+   ]
+  },
+  {
+   "name": "Onion",
+   "productIds": [
+    "onion",
+    "springonion"
+   ]
+  },
+  {
+   "name": "Carrot",
+   "productIds": [
+    "orangecarrot",
+    "redcarrot"
+   ]
+  },
+  {
+   "name": "Brinjal",
+   "productIds": [
+    "brinjalsmall",
+    "brinjallong",
+    "bhartabrinjal"
+   ]
+  },
+  {
+   "name": "Capsicum",
+   "productIds": [
+    "greencapsicum",
+    "redbellpepper",
+    "yellowbellpepper",
+    "capsicummix"
+   ]
+  },
+  {
+   "name": "Chilli",
+   "productIds": [
+    "greenchilli",
+    "freshredchilli"
+   ]
+  },
+  {
+   "name": "Cucumber",
+   "productIds": [
+    "cucumber",
+    "englishcucumber",
+    "kakdi"
+   ]
+  },
+  {
+   "name": "Bottle Gourd",
+   "productIds": [
+    "lauki",
+    "gollauki"
+   ]
+  },
+  {
+   "name": "Cabbage",
+   "productIds": [
+    "cabbage",
+    "redcabbage"
+   ]
+  },
+  {
+   "name": "Radish",
+   "productIds": [
+    "mooli",
+    "radishleaves",
+    "radishpods"
+   ]
+  },
+  {
+   "name": "Sprouts",
+   "productIds": [
+    "sproutedchickpeas",
+    "sproutedmoong"
+   ]
+  },
+  {
+   "name": "Saag",
+   "productIds": [
+    "sarsosaag",
+    "chanasaag",
+    "bathua",
+    "spinach",
+    "methi"
+   ]
+  },
+  {
+   "name": "Apple",
+   "productIds": [
+    "apple",
+    "dailyapple"
+   ]
+  },
+  {
+   "name": "Mango",
+   "productIds": [
+    "mango",
+    "rawmango"
+   ]
+  },
+  {
+   "name": "Papaya",
+   "productIds": [
+    "papaya",
+    "papayafruit"
+   ]
+  },
+  {
+   "name": "Grapes",
+   "productIds": [
+    "grapes",
+    "redgrapes"
+   ]
+  },
+  {
+   "name": "Orange",
+   "productIds": [
+    "orange",
+    "kinnow",
+    "maltaorange",
+    "mosambi"
+   ]
+  },
+  {
+   "name": "Coconut",
+   "productIds": [
+    "tendercoconut",
+    "browncoconut"
+   ]
+  },
+  {
+   "name": "Melon",
+   "productIds": [
+    "watermelon",
+    "kharbooja",
+    "sunmelon"
+   ]
+  },
+  {
+   "name": "Berries",
+   "productIds": [
+    "strawberry",
+    "blueberry",
+    "blackberry",
+    "cranberry"
+   ]
+  },
+  {
+   "name": "Toor Dal",
+   "productIds": [
+    "toordal",
+    "arhartoordal"
+   ]
+  },
+  {
+   "name": "Moong",
+   "productIds": [
+    "moongdal",
+    "moongchilka",
+    "moongsabut"
+   ]
+  },
+  {
+   "name": "Masoor",
+   "productIds": [
+    "masoordal",
+    "masoorredlentils"
+   ]
+  },
+  {
+   "name": "Cooking Oil",
+   "productIds": [
+    "sesameoil",
+    "mustardoil",
+    "groundnutoil",
+    "sunfloweroil"
+   ]
+  },
+  {
+   "name": "Basmati Rice",
+   "productIds": [
+    "everydaybasmati",
+    "superbasmati",
+    "premiumbasmati"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,174 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import { argon2Verify, argon2id } from 'hash-wasm';
+import * as jwt from 'jsonwebtoken';
+import { ApiError, Role, badRequest, forbidden, normalisePhone, unauthorized } from '../common/http';
+import { CONFIG, Config } from '../config';
+import { Db, Queryable } from '../db';
+import { postWebhook } from '../notify/notify';
+
+export async function hashPassword(password: string): Promise<string> {
+  // Argon2id with OWASP's minimum memory setting.
+  return argon2id({ password, salt: randomBytes(16), parallelism: 1, iterations: 3, memorySize: 19456, hashLength: 32, outputType: 'encoded' });
+}
+const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
+const MAX_OTP_ATTEMPTS = 5;
+const MAX_PASSWORD_FAILURES = 5;
+
+export interface Tokens { accessToken: string; refreshToken: string; expiresInSeconds: number }
+export interface Profile { id: string; phone: string | null; email: string | null; name: string; roles: Role[] }
+
+@Injectable()
+export class AuthService {
+  private readonly log = new Logger('Auth');
+  private dummyHash?: Promise<string>;
+  constructor(private readonly db: Db, @Inject(CONFIG) private readonly config: Config) {}
+
+  private digest(challengeId: string, phone: string, code: string) {
+    // Keyed HMAC: a leaked database alone cannot be used to recover the short codes.
+    return createHmac('sha256', this.config.otpSecret).update(`${challengeId}:${phone}:${code}`).digest('hex');
+  }
+
+  async requestOtp(phoneRaw: string) {
+    const phone = normalisePhone(phoneRaw);
+    const { otp } = this.config;
+    const id = randomUUID();
+    const code = String(randomInt(0, 10 ** otp.length)).padStart(otp.length, '0');
+    await this.db.tx(async (tx) => {
+      // One request at a time per phone number, so the limits below cannot be raced.
+      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`otp:${phone}`]);
+      const s = await tx.one<{ hour: number; wait: number | null }>(
+        `SELECT count(*)::int AS hour,
+                ceil($2 - extract(epoch FROM now() - max(created_at)))::int AS wait
+           FROM otp_challenges WHERE phone_e164=$1 AND created_at > now() - interval '1 hour'`, [phone, otp.resendSeconds]);
+      if (s && s.wait !== null && s.wait > 0) throw new ApiError(429, 'otp_wait', 'Please wait before asking for another code.', { retryAfterSeconds: s.wait });
+      if (s && s.hour >= otp.maxPerHour) throw new ApiError(429, 'otp_limit', 'Too many codes requested. Please try again later.');
+      await tx.query(`UPDATE otp_challenges SET consumed_at=now() WHERE phone_e164=$1 AND consumed_at IS NULL`, [phone]);
+      await tx.query(
+        `INSERT INTO otp_challenges(id, phone_e164, purpose, code_digest, expires_at) VALUES ($1,$2,'login',$3, now() + make_interval(secs => $4))`,
+        [id, phone, this.digest(id, phone, code), otp.ttlSeconds]);
+    });
+    if (this.config.sms.webhookUrl) {
+      const r = await postWebhook(this.config.sms.webhookUrl, this.config.sms.webhookToken, {
+        channel: 'sms', purpose: 'login_otp', to: phone, code,
+        message: `${code} is your RocksCart login code. It is valid for ${Math.round(otp.ttlSeconds / 60)} minutes. Do not share it with anyone.`,
+      });
+      if (!r.ok) {
+        await this.db.query(`UPDATE otp_challenges SET consumed_at=now() WHERE id=$1`, [id]);
+        throw new ApiError(502, 'otp_send_failed', 'We could not send the code. Please try again.');
+      }
+    } else if (this.config.env !== 'test') {
+      // No SMS provider yet (development only; production refuses to start without one).
+      this.log.warn(`No SMS provider configured. Login code for ${phone}: ${code}`);
+    }
+    return { sent: true, expiresInSeconds: otp.ttlSeconds, resendInSeconds: otp.resendSeconds, ...(otp.exposeDevCode ? { devCode: code } : {}) };
+  }
+
+  async verifyOtp(phoneRaw: string, code: string, whatsappOptIn: boolean | undefined) {
+    const phone = normalisePhone(phoneRaw);
+    const outcome = await this.db.tx(async (tx) => {
+      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`otp:${phone}`]);
+      const ch = await tx.one<{ id: string; code_digest: string; attempts: number }>(
+        `SELECT id, code_digest, attempts FROM otp_challenges
+          WHERE phone_e164=$1 AND purpose='login' AND consumed_at IS NULL AND expires_at > now()
+          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [phone]);
+      if (!ch) return { error: 'expired' as const };
+      if (ch.attempts >= MAX_OTP_ATTEMPTS) return { error: 'locked' as const };
+      const a = Buffer.from(ch.code_digest, 'hex');
+      const b = Buffer.from(this.digest(ch.id, phone, code), 'hex');
+      if (a.length !== b.length || !timingSafeEqual(a, b)) {
+        // The failed try is committed, so the five-try cap cannot be bypassed.
+        await tx.query(`UPDATE otp_challenges SET attempts=attempts+1 WHERE id=$1`, [ch.id]);
+        return { error: ch.attempts + 1 >= MAX_OTP_ATTEMPTS ? ('locked' as const) : ('wrong' as const) };
+      }
+      await tx.query(`UPDATE otp_challenges SET consumed_at=now() WHERE id=$1`, [ch.id]);
+      const acc = await tx.one<{ id: string; active: boolean }>(
+        `INSERT INTO accounts(phone_e164, display_name) VALUES ($1,'')
+         ON CONFLICT (phone_e164) DO UPDATE SET updated_at=now() RETURNING id, active`, [phone]);
+      if (!acc!.active) return { error: 'blocked' as const };
+      const staff = await tx.one(`SELECT 1 FROM account_roles WHERE account_id=$1 AND role_code <> 'customer'`, [acc!.id]);
+      // Staff use their password in the portal; a short SMS code must never open staff access.
+      if (staff) return { error: 'staff' as const };
+      await tx.query(`INSERT INTO account_roles(account_id, role_code) VALUES ($1,'customer') ON CONFLICT DO NOTHING`, [acc!.id]);
+      const optIn = whatsappOptIn === true;
+      await tx.query(
+        `INSERT INTO customer_preferences(account_id, whatsapp_opt_in, whatsapp_consent_at, whatsapp_consent_source)
+         VALUES ($1, $2, CASE WHEN $2 THEN now() END, CASE WHEN $2 THEN 'login_checkbox' END)
+         ON CONFLICT (account_id) DO UPDATE SET
+           whatsapp_opt_in = CASE WHEN $3 THEN EXCLUDED.whatsapp_opt_in ELSE customer_preferences.whatsapp_opt_in END,
+           whatsapp_consent_at = CASE WHEN $3 AND $2 THEN now() ELSE customer_preferences.whatsapp_consent_at END,
+           whatsapp_consent_source = CASE WHEN $3 AND $2 THEN 'login_checkbox' ELSE customer_preferences.whatsapp_consent_source END,
+           updated_at = now()`, [acc!.id, optIn, whatsappOptIn !== undefined]);
+      return { accountId: acc!.id, tokens: await this.issue(tx, acc!.id) };
+    });
+    if ('error' in outcome) {
+      if (outcome.error === 'blocked') throw forbidden('This account has been blocked. Please contact support.');
+      if (outcome.error === 'staff') throw forbidden('Staff accounts sign in from the staff portal.');
+      if (outcome.error === 'locked') throw new ApiError(429, 'otp_locked', 'Too many wrong tries. Please request a new code.');
+      throw badRequest('otp_invalid', 'That code is incorrect or has expired.');
+    }
+    return { ...outcome.tokens, profile: await this.profile(outcome.accountId) };
+  }
+
+  async staffLogin(emailRaw: string, password: string) {
+    const email = emailRaw.trim().toLowerCase();
+    const acc = await this.db.one<{ id: string; password_hash: string | null; active: boolean; locked: boolean }>(
+      `SELECT a.id, a.password_hash, a.active, (a.locked_until IS NOT NULL AND a.locked_until > now()) AS locked
+         FROM accounts a WHERE a.email=$1
+          AND EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=a.id AND r.role_code IN ('super_admin','rider'))`, [email]);
+    if (acc?.locked) throw new ApiError(429, 'account_locked', 'Too many wrong passwords. Please try again in 15 minutes.');
+    // An unknown email still costs one hash check, so response time does not reveal which emails exist.
+    this.dummyHash ??= hashPassword(randomBytes(16).toString('hex'));
+    const ok = await argon2Verify({ password, hash: acc?.password_hash ?? (await this.dummyHash) }).catch(() => false);
+    if (!acc || !acc.password_hash || !ok || !acc.active) {
+      if (acc) {
+        await this.db.query(
+          `UPDATE accounts SET failed_logins = CASE WHEN failed_logins + 1 >= $2 THEN 0 ELSE failed_logins + 1 END,
+                  locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + interval '15 minutes' ELSE locked_until END
+            WHERE id=$1`, [acc.id, MAX_PASSWORD_FAILURES]);
+      }
+      throw unauthorized('Incorrect email or password.');
+    }
+    await this.db.query(`UPDATE accounts SET failed_logins=0, locked_until=NULL WHERE id=$1`, [acc.id]);
+    return { ...(await this.issue(this.db, acc.id)), profile: await this.profile(acc.id) };
+  }
+
+  async refresh(refreshToken: string): Promise<Tokens> {
+    return this.db.tx(async (tx) => {
+      const s = await tx.one<{ id: string; account_id: string }>(
+        `SELECT s.id, s.account_id FROM auth_sessions s JOIN accounts a ON a.id=s.account_id
+          WHERE s.refresh_token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at > now() AND a.active FOR UPDATE OF s`, [sha256(refreshToken)]);
+      if (!s) throw unauthorized();
+      // Each refresh token works once; the old session is closed as the new one opens.
+      await tx.query(`UPDATE auth_sessions SET revoked_at=now() WHERE id=$1`, [s.id]);
+      return this.issue(tx, s.account_id);
+    });
+  }
+
+  async logout(sessionId: string) {
+    await this.db.query(`UPDATE auth_sessions SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL`, [sessionId]);
+  }
+
+  /** Signs every device of an account out, e.g. when it is blocked or its password changes. */
+  static async revokeAll(q: Queryable, accountId: string) {
+    await q.query(`UPDATE auth_sessions SET revoked_at=now() WHERE account_id=$1 AND revoked_at IS NULL`, [accountId]);
+  }
+
+  private async issue(q: Queryable, accountId: string): Promise<Tokens> {
+    const refreshToken = randomBytes(32).toString('base64url');
+    const s = (await q.query<{ id: string }>(
+      `INSERT INTO auth_sessions(account_id, refresh_token_hash, expires_at) VALUES ($1,$2, now() + make_interval(days => $3)) RETURNING id`,
+      [accountId, sha256(refreshToken), this.config.refreshTtlDays])).rows[0]!;
+    const accessToken = jwt.sign({ sub: accountId, sid: s.id }, this.config.jwtSecret, { algorithm: 'HS256', expiresIn: this.config.accessTtlSeconds });
+    return { accessToken, refreshToken, expiresInSeconds: this.config.accessTtlSeconds };
+  }
+
+  async profile(accountId: string): Promise<Profile> {
+    const r = await this.db.one<{ id: string; phone_e164: string | null; email: string | null; display_name: string; roles: Role[] }>(
+      `SELECT a.id, a.phone_e164, a.email, a.display_name,
+              COALESCE((SELECT array_agg(role_code ORDER BY role_code) FROM account_roles WHERE account_id=a.id), '{}')::text[] AS roles
+         FROM accounts a WHERE a.id=$1`, [accountId]);
+    if (!r) throw unauthorized();
+    return { id: r.id, phone: r.phone_e164, email: r.email, name: r.display_name, roles: r.roles };
+  }
+}

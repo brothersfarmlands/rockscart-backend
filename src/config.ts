@@ -1,0 +1,104 @@
+// All runtime settings come from environment variables; see .env.example.
+export interface Config {
+  env: 'development' | 'test' | 'production';
+  port: number;
+  databaseUrl: string;
+  jwtSecret: string;
+  otpSecret: string;
+  accessTtlSeconds: number;
+  refreshTtlDays: number;
+  otp: { length: number; ttlSeconds: number; resendSeconds: number; maxPerHour: number; exposeDevCode: boolean };
+  sms: { webhookUrl?: string; webhookToken?: string };
+  whatsapp: { webhookUrl?: string; webhookToken?: string };
+  push: { webhookUrl?: string; webhookToken?: string };
+  onlinePayments: 'disabled' | 'demo';
+  storage: {
+    driver: 'local' | 's3';
+    dir: string;
+    publicBaseUrl: string;
+    s3?: { endpoint?: string; region: string; bucketPublic: string; bucketPrivate: string; accessKeyId: string; secretAccessKey: string; forcePathStyle: boolean };
+  };
+  corsOrigins: string[];
+  /** The shop's time zone: decides where a day starts and ends in the summary and sales reports. */
+  timezone: string;
+  worker: { enabled: boolean; intervalMs: number };
+}
+
+const need = (env: NodeJS.ProcessEnv, key: string): string => {
+  const v = env[key];
+  if (!v) throw new Error(`Missing required setting ${key}`);
+  return v;
+};
+const int = (env: NodeJS.ProcessEnv, key: string, fallback: number): number => {
+  const v = env[key];
+  if (v === undefined || v === '') return fallback;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`Setting ${key} must be a whole number`);
+  return n;
+};
+const bool = (env: NodeJS.ProcessEnv, key: string, fallback = false) => (env[key] === undefined ? fallback : env[key] === 'true');
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const mode = (env.NODE_ENV ?? 'development') as Config['env'];
+  if (!['development', 'test', 'production'].includes(mode)) throw new Error('NODE_ENV must be development, test or production');
+  const jwtSecret = need(env, 'JWT_SECRET');
+  const otpSecret = need(env, 'OTP_SECRET');
+  if (jwtSecret.length < 32 || otpSecret.length < 32) throw new Error('JWT_SECRET and OTP_SECRET must be at least 32 characters');
+  if (jwtSecret === otpSecret) throw new Error('JWT_SECRET and OTP_SECRET must be different');
+  const onlinePayments = (env.ONLINE_PAYMENTS ?? 'disabled') as Config['onlinePayments'];
+  if (!['disabled', 'demo'].includes(onlinePayments)) throw new Error('ONLINE_PAYMENTS must be disabled or demo');
+  const exposeDevCode = bool(env, 'OTP_EXPOSE_DEV_CODE');
+  const port = int(env, 'PORT', 3000);
+  const driver = (env.STORAGE_DRIVER ?? 'local') as 'local' | 's3';
+  if (!['local', 's3'].includes(driver)) throw new Error('STORAGE_DRIVER must be local or s3');
+  if (mode === 'production') {
+    // Demo shortcuts would let anyone sign in or get free "paid" orders on a live server.
+    if (exposeDevCode) throw new Error('OTP_EXPOSE_DEV_CODE cannot be true in production');
+    if (onlinePayments === 'demo') throw new Error('ONLINE_PAYMENTS=demo cannot be used in production');
+    if (!env.SMS_WEBHOOK_URL) throw new Error('SMS_WEBHOOK_URL is required in production so customers receive their OTP');
+  }
+  const timezone = env.BUSINESS_TIMEZONE ?? 'Asia/Kolkata';
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: timezone });
+  } catch {
+    throw new Error('BUSINESS_TIMEZONE must be a valid time zone name such as Asia/Kolkata');
+  }
+  return {
+    env: mode,
+    port,
+    databaseUrl: need(env, 'DATABASE_URL'),
+    jwtSecret,
+    otpSecret,
+    accessTtlSeconds: int(env, 'ACCESS_TOKEN_TTL_SECONDS', 900),
+    refreshTtlDays: int(env, 'REFRESH_TOKEN_TTL_DAYS', 30),
+    otp: {
+      length: Math.min(8, Math.max(4, int(env, 'OTP_LENGTH', 4))),
+      ttlSeconds: int(env, 'OTP_TTL_SECONDS', 300),
+      resendSeconds: int(env, 'OTP_RESEND_SECONDS', 30),
+      maxPerHour: int(env, 'OTP_MAX_PER_HOUR', 5),
+      exposeDevCode,
+    },
+    sms: { webhookUrl: env.SMS_WEBHOOK_URL || undefined, webhookToken: env.SMS_WEBHOOK_TOKEN || undefined },
+    whatsapp: { webhookUrl: env.WHATSAPP_WEBHOOK_URL || undefined, webhookToken: env.WHATSAPP_WEBHOOK_TOKEN || undefined },
+    push: { webhookUrl: env.PUSH_WEBHOOK_URL || undefined, webhookToken: env.PUSH_WEBHOOK_TOKEN || undefined },
+    onlinePayments,
+    storage: {
+      driver,
+      dir: env.STORAGE_DIR ?? './storage',
+      publicBaseUrl: (env.PUBLIC_MEDIA_BASE_URL ?? `http://localhost:${port}/media`).replace(/\/+$/, ''),
+      s3: driver === 's3' ? {
+        endpoint: env.S3_ENDPOINT || undefined,
+        region: env.S3_REGION ?? 'auto',
+        bucketPublic: need(env, 'S3_BUCKET_PUBLIC'),
+        bucketPrivate: need(env, 'S3_BUCKET_PRIVATE'),
+        accessKeyId: need(env, 'S3_ACCESS_KEY_ID'),
+        secretAccessKey: need(env, 'S3_SECRET_ACCESS_KEY'),
+        forcePathStyle: bool(env, 'S3_FORCE_PATH_STYLE', true),
+      } : undefined,
+    },
+    timezone,
+    corsOrigins: (env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    worker: { enabled: bool(env, 'OUTBOX_WORKER', true), intervalMs: int(env, 'OUTBOX_INTERVAL_MS', 5000) },
+  };
+}
+export const CONFIG = Symbol('CONFIG');

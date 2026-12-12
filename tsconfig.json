@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "commonjs", "moduleResolution": "node", "lib": ["ES2023"],
+    "outDir": "dist", "rootDir": "src", "strict": true, "noUncheckedIndexedAccess": true,
+    "experimentalDecorators": true, "emitDecoratorMetadata": true, "esModuleInterop": true,
+    "skipLibCheck": true, "noEmitOnError": true, "sourceMap": true, "types": ["node"]
+  },
+  "include": ["src"]
+}

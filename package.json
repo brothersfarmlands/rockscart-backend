@@ -1,0 +1,43 @@
+{
+  "name": "rockscart-backend",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Self-hosted RocksCart API (NestJS + PostgreSQL) for the Flutter app and the Super Admin / Rider portal",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "dev": "tsc -p tsconfig.json --watch & node --watch dist/main.js",
+    "migrate": "node dist/cli/migrate.js",
+    "seed:catalogue": "node dist/cli/seed-catalogue.js",
+    "create-admin": "node dist/cli/create-admin.js",
+    "worker": "node dist/cli/worker.js",
+    "test": "npm run build && node --test --test-concurrency=1 dist/test/auth.test.js dist/test/shop.test.js dist/test/staff.test.js dist/test/manage.test.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/platform-express": "^11.2.12",
+    "hash-wasm": "^4.13.0",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "typescript": "5.9"
+  }
+}

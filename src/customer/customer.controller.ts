@@ -1,0 +1,177 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { z } from 'zod';
+import { AuthService } from '../auth/auth.service';
+import { CatalogueService } from '../catalogue/catalogue.service';
+import { Actor, CurrentActor, Roles, badRequest, conflict, idParam, normalisePhone, notFound, parse, phoneSchema, uuid } from '../common/http';
+import { Db, isUniqueViolation } from '../db';
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const addressBody = z.strictObject({
+  label: z.enum(['Home', 'Work', 'Other']), recipientName: text(80), phone: phoneSchema, house: text(120), street: text(160),
+  landmark: z.string().trim().max(120).optional(), city: text(80), state: text(80), pincode: z.string().regex(/^[0-9]{6}$/),
+  latitude: z.number().min(-90).max(90).optional(), longitude: z.number().min(-180).max(180).optional(), isDefault: z.boolean().optional(),
+});
+const prefsBody = z.strictObject({
+  theme: z.enum(['light', 'dark']).optional(), orderUpdates: z.boolean().optional(), offers: z.boolean().optional(),
+  newProducts: z.boolean().optional(), promotions: z.boolean().optional(), whatsappOptIn: z.boolean().optional(),
+});
+const ADDRESS_COLS = `id, label, recipient_name AS "recipientName", phone_e164 AS phone, house, street, landmark, city, state, pincode, latitude, longitude, is_default AS "isDefault"`;
+const PREF_COLS = `theme, order_updates AS "orderUpdates", offers, new_products AS "newProducts", promotions, whatsapp_opt_in AS "whatsappOptIn"`;
+const MAX_ADDRESSES = 20;
+
+/** Everything here is scoped to the signed-in account's own id; no endpoint accepts another customer's id. */
+@Controller('v1/me')
+export class CustomerController {
+  constructor(private readonly db: Db, private readonly auth: AuthService, private readonly catalogue: CatalogueService) {}
+
+  @Get()
+  me(@CurrentActor() a: Actor) {
+    return this.auth.profile(a.id);
+  }
+
+  @Patch()
+  async update(@CurrentActor() a: Actor, @Body() body: unknown) {
+    const b = parse(z.strictObject({ name: text(80).optional(), email: z.string().email().max(200).nullable().optional() }), body);
+    try {
+      await this.db.query(
+        `UPDATE accounts SET display_name = COALESCE($2, display_name), email = CASE WHEN $3 THEN $4 ELSE email END, updated_at = now() WHERE id=$1`,
+        [a.id, b.name ?? null, b.email !== undefined, b.email?.toLowerCase() ?? null]);
+    } catch (e) {
+      if (isUniqueViolation(e)) throw conflict('email_taken', 'This email is already in use.');
+      throw e;
+    }
+    return this.auth.profile(a.id);
+  }
+
+  // ----- notification and theme preferences -----
+  @Get('preferences') @Roles('customer')
+  async prefs(@CurrentActor() a: Actor) {
+    await this.db.query(`INSERT INTO customer_preferences(account_id) VALUES ($1) ON CONFLICT DO NOTHING`, [a.id]);
+    return this.db.one(`SELECT ${PREF_COLS} FROM customer_preferences WHERE account_id=$1`, [a.id]);
+  }
+
+  @Patch('preferences') @Roles('customer')
+  async setPrefs(@CurrentActor() a: Actor, @Body() body: unknown) {
+    const b = parse(prefsBody, body);
+    await this.db.query(`INSERT INTO customer_preferences(account_id) VALUES ($1) ON CONFLICT DO NOTHING`, [a.id]);
+    // Turning WhatsApp on records when and where the customer agreed; turning it off takes effect on the next message.
+    await this.db.query(
+      `UPDATE customer_preferences SET theme = COALESCE($2, theme), order_updates = COALESCE($3, order_updates), offers = COALESCE($4, offers),
+              new_products = COALESCE($5, new_products), promotions = COALESCE($6, promotions),
+              whatsapp_consent_at = CASE WHEN $7 IS TRUE AND NOT whatsapp_opt_in THEN now() ELSE whatsapp_consent_at END,
+              whatsapp_consent_source = CASE WHEN $7 IS TRUE AND NOT whatsapp_opt_in THEN 'app_settings' ELSE whatsapp_consent_source END,
+              whatsapp_opt_in = COALESCE($7, whatsapp_opt_in), updated_at = now()
+        WHERE account_id=$1`,
+      [a.id, b.theme ?? null, b.orderUpdates ?? null, b.offers ?? null, b.newProducts ?? null, b.promotions ?? null, b.whatsappOptIn ?? null]);
+    return this.db.one(`SELECT ${PREF_COLS} FROM customer_preferences WHERE account_id=$1`, [a.id]);
+  }
+
+  // ----- addresses -----
+  @Get('addresses') @Roles('customer')
+  async addresses(@CurrentActor() a: Actor) {
+    return (await this.db.query(`SELECT ${ADDRESS_COLS} FROM addresses WHERE account_id=$1 ORDER BY is_default DESC, created_at DESC`, [a.id])).rows;
+  }
+
+  @Post('addresses') @Roles('customer')
+  async addAddress(@CurrentActor() a: Actor, @Body() body: unknown) {
+    const b = parse(addressBody, body);
+    const phone = normalisePhone(b.phone);
+    return this.db.tx(async (tx) => {
+      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`addresses:${a.id}`]);
+      const count = (await tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM addresses WHERE account_id=$1`, [a.id]))!.n;
+      if (count >= MAX_ADDRESSES) throw badRequest('too_many_addresses', `You can save up to ${MAX_ADDRESSES} addresses.`);
+      const makeDefault = b.isDefault === true || count === 0; // the first address is always the default
+      if (makeDefault) await tx.query(`UPDATE addresses SET is_default=false WHERE account_id=$1 AND is_default`, [a.id]);
+      return tx.one(
+        `INSERT INTO addresses(account_id, label, recipient_name, phone_e164, house, street, landmark, city, state, pincode, latitude, longitude, is_default)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING ${ADDRESS_COLS}`,
+        [a.id, b.label, b.recipientName, phone, b.house, b.street, b.landmark || null, b.city, b.state, b.pincode, b.latitude ?? null, b.longitude ?? null, makeDefault]);
+    });
+  }
+
+  @Put('addresses/:id') @Roles('customer')
+  async editAddress(@CurrentActor() a: Actor, @Param('id') id: string, @Body() body: unknown) {
+    const b = parse(addressBody, body);
+    const phone = normalisePhone(b.phone);
+    return this.db.tx(async (tx) => {
+      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`addresses:${a.id}`]);
+      if (b.isDefault === true) await tx.query(`UPDATE addresses SET is_default=false WHERE account_id=$1 AND is_default AND id <> $2`, [a.id, idParam(id)]);
+      const row = await tx.one(
+        `UPDATE addresses SET label=$3, recipient_name=$4, phone_e164=$5, house=$6, street=$7, landmark=$8, city=$9, state=$10, pincode=$11,
+                latitude=$12, longitude=$13, is_default = is_default OR $14
+          WHERE id=$1 AND account_id=$2 RETURNING ${ADDRESS_COLS}`,
+        [idParam(id), a.id, b.label, b.recipientName, phone, b.house, b.street, b.landmark || null, b.city, b.state, b.pincode, b.latitude ?? null, b.longitude ?? null, b.isDefault === true]);
+      if (!row) throw notFound('Address not found.');
+      return row;
+    });
+  }
+
+  @Delete('addresses/:id') @Roles('customer') @HttpCode(204)
+  async removeAddress(@CurrentActor() a: Actor, @Param('id') id: string) {
+    await this.db.tx(async (tx) => {
+      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`addresses:${a.id}`]);
+      const gone = await tx.one<{ is_default: boolean }>(`DELETE FROM addresses WHERE id=$1 AND account_id=$2 RETURNING is_default`, [idParam(id), a.id]);
+      if (!gone) throw notFound('Address not found.');
+      // Orders keep their own copy of the address, so deleting never changes past orders.
+      if (gone.is_default) {
+        await tx.query(`UPDATE addresses SET is_default=true WHERE id = (SELECT id FROM addresses WHERE account_id=$1 ORDER BY created_at DESC LIMIT 1)`, [a.id]);
+      }
+    });
+  }
+
+  // ----- wishlist -----
+  @Get('wishlist') @Roles('customer')
+  async wishlist(@CurrentActor() a: Actor) {
+    const ids = (await this.db.query<{ product_id: string }>(`SELECT product_id FROM wishlists WHERE account_id=$1 ORDER BY created_at DESC`, [a.id])).rows.map((r) => r.product_id);
+    if (ids.length === 0) return [];
+    const { items } = await this.catalogue.products({ ids, limit: 500, offset: 0 });
+    return ids.map((id) => items.find((p) => p.id === id)).filter(Boolean);
+  }
+
+  @Put('wishlist/:productId') @Roles('customer') @HttpCode(204)
+  async addWish(@CurrentActor() a: Actor, @Param('productId') productId: string) {
+    const r = await this.db.query(
+      `INSERT INTO wishlists(account_id, product_id) SELECT $1, id FROM products WHERE id=$2 AND active ON CONFLICT DO NOTHING RETURNING product_id`, [a.id, idParam(productId)]);
+    if (r.rowCount === 0 && !(await this.db.one(`SELECT 1 FROM wishlists WHERE account_id=$1 AND product_id=$2`, [a.id, productId]))) throw notFound('This product is not available.');
+  }
+
+  @Delete('wishlist/:productId') @Roles('customer') @HttpCode(204)
+  async removeWish(@CurrentActor() a: Actor, @Param('productId') productId: string) {
+    await this.db.query(`DELETE FROM wishlists WHERE account_id=$1 AND product_id=$2`, [a.id, idParam(productId)]);
+  }
+
+  // ----- notifications (customers, riders and Super Admins each see only their own) -----
+  @Get('notifications')
+  async notifications(@CurrentActor() a: Actor, @Query() query: unknown) {
+    const f = parse(z.strictObject({ limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).default(0) }), query);
+    const items = (await this.db.query(
+      `SELECT n.id, n.event_type AS event, n.title, n.body, n.order_id AS "orderId", n.read_at IS NOT NULL AS read, n.created_at AS "createdAt",
+              EXISTS (SELECT 1 FROM notification_outbox o WHERE o.notification_id=n.id AND o.channel='whatsapp' AND o.state='sent') AS "sentOnWhatsapp"
+         FROM notifications n WHERE n.recipient_id=$1 ORDER BY n.created_at DESC LIMIT $2 OFFSET $3`, [a.id, f.limit, f.offset])).rows;
+    const unread = (await this.db.one<{ n: number }>(`SELECT count(*)::int AS n FROM notifications WHERE recipient_id=$1 AND read_at IS NULL`, [a.id]))!.n;
+    return { unread, items };
+  }
+
+  @Post('notifications/read') @HttpCode(204)
+  async read(@CurrentActor() a: Actor, @Body() body: unknown) {
+    const b = parse(z.strictObject({ ids: z.array(uuid).max(200).optional() }), body);
+    await this.db.query(
+      `UPDATE notifications SET read_at=now() WHERE recipient_id=$1 AND read_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))`, [a.id, b.ids ?? null]);
+  }
+
+  // ----- phone registration for push notifications -----
+  @Put('devices') @HttpCode(204)
+  async device(@CurrentActor() a: Actor, @Body() body: unknown) {
+    const b = parse(z.strictObject({ token: z.string().min(20).max(4096), platform: z.enum(['android', 'ios']) }), body);
+    // A phone belongs to whoever signed in on it last.
+    await this.db.query(
+      `INSERT INTO device_tokens(account_id, platform, token) VALUES ($1,$2,$3)
+       ON CONFLICT (token) DO UPDATE SET account_id=EXCLUDED.account_id, platform=EXCLUDED.platform, enabled=true, last_seen_at=now()`, [a.id, b.platform, b.token]);
+  }
+
+  @Post('devices/remove') @HttpCode(204)
+  async removeDevice(@CurrentActor() a: Actor, @Body() body: unknown) {
+    const b = parse(z.strictObject({ token: z.string().min(20).max(4096) }), body);
+    await this.db.query(`DELETE FROM device_tokens WHERE account_id=$1 AND token=$2`, [a.id, b.token]);
+  }
+}
