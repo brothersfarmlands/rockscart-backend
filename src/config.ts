@@ -7,7 +7,11 @@ export interface Config {
   otpSecret: string;
   accessTtlSeconds: number;
   refreshTtlDays: number;
-  otp: { length: number; ttlSeconds: number; resendSeconds: number; maxPerHour: number; exposeDevCode: boolean };
+  otp: {
+    length: number; ttlSeconds: number; resendSeconds: number; maxPerHour: number; exposeDevCode: boolean;
+    /** Development only: every phone number gets this code instead of a random one. */
+    devFixedCode?: string;
+  };
   sms: { webhookUrl?: string; webhookToken?: string };
   whatsapp: { webhookUrl?: string; webhookToken?: string };
   push: { webhookUrl?: string; webhookToken?: string };
@@ -48,12 +52,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const onlinePayments = (env.ONLINE_PAYMENTS ?? 'disabled') as Config['onlinePayments'];
   if (!['disabled', 'demo'].includes(onlinePayments)) throw new Error('ONLINE_PAYMENTS must be disabled or demo');
   const exposeDevCode = bool(env, 'OTP_EXPOSE_DEV_CODE');
+  const otpLength = Math.min(8, Math.max(4, int(env, 'OTP_LENGTH', 4)));
+  const devFixedCode = env.OTP_DEV_FIXED_CODE?.trim() || undefined;
+  if (devFixedCode !== undefined && !new RegExp(`^\\d{${otpLength}}$`).test(devFixedCode)) {
+    throw new Error(`OTP_DEV_FIXED_CODE must be ${otpLength} digits (OTP_LENGTH)`);
+  }
   const port = int(env, 'PORT', 3000);
   const driver = (env.STORAGE_DRIVER ?? 'local') as 'local' | 's3';
   if (!['local', 's3'].includes(driver)) throw new Error('STORAGE_DRIVER must be local or s3');
   if (mode === 'production') {
     // Demo shortcuts would let anyone sign in or get free "paid" orders on a live server.
     if (exposeDevCode) throw new Error('OTP_EXPOSE_DEV_CODE cannot be true in production');
+    if (devFixedCode) throw new Error('OTP_DEV_FIXED_CODE cannot be set in production');
     if (onlinePayments === 'demo') throw new Error('ONLINE_PAYMENTS=demo cannot be used in production');
     if (!env.SMS_WEBHOOK_URL) throw new Error('SMS_WEBHOOK_URL is required in production so customers receive their OTP');
   }
@@ -72,11 +82,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     accessTtlSeconds: int(env, 'ACCESS_TOKEN_TTL_SECONDS', 900),
     refreshTtlDays: int(env, 'REFRESH_TOKEN_TTL_DAYS', 30),
     otp: {
-      length: Math.min(8, Math.max(4, int(env, 'OTP_LENGTH', 4))),
+      length: otpLength,
       ttlSeconds: int(env, 'OTP_TTL_SECONDS', 300),
       resendSeconds: int(env, 'OTP_RESEND_SECONDS', 30),
       maxPerHour: int(env, 'OTP_MAX_PER_HOUR', 5),
       exposeDevCode,
+      devFixedCode,
     },
     sms: { webhookUrl: env.SMS_WEBHOOK_URL || undefined, webhookToken: env.SMS_WEBHOOK_TOKEN || undefined },
     whatsapp: { webhookUrl: env.WHATSAPP_WEBHOOK_URL || undefined, webhookToken: env.WHATSAPP_WEBHOOK_TOKEN || undefined },

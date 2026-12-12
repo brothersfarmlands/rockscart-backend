@@ -56,6 +56,8 @@ npm start                                    # http://localhost:3000/v1/health
 ```
 
 With `OTP_EXPOSE_DEV_CODE=true` the login code is returned in the API response (`devCode`), so the app can be tried without an SMS provider. **Never in production** – the server refuses to start with it.
+With `OTP_DEV_FIXED_CODE=1234` every phone number gets the code `1234` (it must have `OTP_LENGTH` digits). Also
+development only: the server refuses to start in production while it is set.
 
 ### Docker
 

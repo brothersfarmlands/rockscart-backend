@@ -33,7 +33,8 @@ export class AuthService {
     const phone = normalisePhone(phoneRaw);
     const { otp } = this.config;
     const id = randomUUID();
-    const code = String(randomInt(0, 10 ** otp.length)).padStart(otp.length, '0');
+    // OTP_DEV_FIXED_CODE (development only; refused in production) gives every number the same code.
+    const code = otp.devFixedCode ?? String(randomInt(0, 10 ** otp.length)).padStart(otp.length, '0');
     await this.db.tx(async (tx) => {
       // One request at a time per phone number, so the limits below cannot be raced.
       await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`otp:${phone}`]);
