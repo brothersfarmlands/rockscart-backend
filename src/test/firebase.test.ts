@@ -92,3 +92,17 @@ test('push goes straight to FCM; devices FCM no longer knows are switched off', 
   assert.equal(dead.enabled, false);
   assert.equal(c.hooks.filter((h) => h.path === '/push').length, 0, 'the webhook relay is not used when FCM is set up');
 });
+
+test('A Google account can add its mobile number with the RocksCart SMS code', async () => {
+  const g = await c.api.post('/v1/auth/firebase').send({ idToken: idToken({ uid: 'g2', email: 'ravi@example.com', email_verified: true, name: 'Ravi', firebase: { sign_in_provider: 'google.com' } }) });
+  const auth = bearer(g.body.accessToken);
+  const sent = await c.api.post('/v1/auth/otp/request').send({ phone: '9811177788' });
+  assert.equal(sent.status, 200, JSON.stringify(sent.body));
+  const wrong = await c.api.put('/v1/me/phone').set(auth).send({ phone: '9811177788', code: sent.body.devCode === '000000' ? '111111' : '000000' });
+  assert.equal(wrong.status, 400);
+  const ok = await c.api.put('/v1/me/phone').set(auth).send({ phone: '9811177788', code: sent.body.devCode });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.phone, '+919811177788');
+  // The code is used up and the number now belongs to Ravi.
+  assert.equal((await c.api.put('/v1/me/phone').set(auth).send({ phone: '9811177788', code: sent.body.devCode })).status, 400);
+});

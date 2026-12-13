@@ -29,10 +29,15 @@ export class CustomerController {
     return this.auth.profile(a.id);
   }
 
-  /** Adds a mobile number verified with Firebase SMS (needed after Google sign-in, for delivery and WhatsApp). */
+  /** Adds a verified mobile number (needed after Google sign-in, for delivery and WhatsApp):
+   *  { phone, code } with the RocksCart SMS code, or { idToken } from Firebase phone sign-in. */
   @Put('phone')
   phone(@CurrentActor() a: Actor, @Body() body: unknown) {
-    return this.auth.attachPhone(a.id, parse(z.strictObject({ idToken: z.string().min(100).max(5000) }), body).idToken);
+    const b = parse(z.union([
+      z.strictObject({ idToken: z.string().min(100).max(5000) }),
+      z.strictObject({ phone: phoneSchema, code: z.string().regex(/^\d{4,8}$/) }),
+    ]), body);
+    return 'idToken' in b ? this.auth.attachPhone(a.id, b.idToken) : this.auth.attachPhoneByCode(a.id, b.phone, b.code);
   }
 
   @Patch()

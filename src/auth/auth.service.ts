@@ -69,21 +69,8 @@ export class AuthService {
   async verifyOtp(phoneRaw: string, code: string, whatsappOptIn: boolean | undefined) {
     const phone = normalisePhone(phoneRaw);
     const outcome = await this.db.tx(async (tx) => {
-      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`otp:${phone}`]);
-      const ch = await tx.one<{ id: string; code_digest: string; attempts: number }>(
-        `SELECT id, code_digest, attempts FROM otp_challenges
-          WHERE phone_e164=$1 AND purpose='login' AND consumed_at IS NULL AND expires_at > now()
-          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [phone]);
-      if (!ch) return { error: 'expired' as const };
-      if (ch.attempts >= MAX_OTP_ATTEMPTS) return { error: 'locked' as const };
-      const a = Buffer.from(ch.code_digest, 'hex');
-      const b = Buffer.from(this.digest(ch.id, phone, code), 'hex');
-      if (a.length !== b.length || !timingSafeEqual(a, b)) {
-        // The failed try is committed, so the five-try cap cannot be bypassed.
-        await tx.query(`UPDATE otp_challenges SET attempts=attempts+1 WHERE id=$1`, [ch.id]);
-        return { error: ch.attempts + 1 >= MAX_OTP_ATTEMPTS ? ('locked' as const) : ('wrong' as const) };
-      }
-      await tx.query(`UPDATE otp_challenges SET consumed_at=now() WHERE id=$1`, [ch.id]);
+      const checked = await this.consumeOtp(tx, phone, code);
+      if (checked) return checked;
       return this.signInCustomer(tx, { phone }, whatsappOptIn);
     });
     return this.finishSignIn(outcome);
@@ -134,6 +121,43 @@ export class AuthService {
     else throw badRequest('firebase_identity_unsupported', 'Sign in with your mobile number or Google account.');
     const outcome = await this.db.tx((tx) => this.signInCustomer(tx, who, whatsappOptIn));
     return this.finishSignIn(outcome);
+  }
+
+  /** Checks and uses up the latest SMS code for a number. Returns an error outcome, or null when the code is right. */
+  private async consumeOtp(tx: Tx, phone: string, code: string): Promise<{ error: 'expired' | 'locked' | 'wrong' } | null> {
+    await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`otp:${phone}`]);
+    const ch = await tx.one<{ id: string; code_digest: string; attempts: number }>(
+      `SELECT id, code_digest, attempts FROM otp_challenges
+        WHERE phone_e164=$1 AND purpose='login' AND consumed_at IS NULL AND expires_at > now()
+        ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [phone]);
+    if (!ch) return { error: 'expired' };
+    if (ch.attempts >= MAX_OTP_ATTEMPTS) return { error: 'locked' };
+    const a = Buffer.from(ch.code_digest, 'hex');
+    const b = Buffer.from(this.digest(ch.id, phone, code), 'hex');
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      // The failed try is committed, so the five-try cap cannot be bypassed.
+      await tx.query(`UPDATE otp_challenges SET attempts=attempts+1 WHERE id=$1`, [ch.id]);
+      return { error: ch.attempts + 1 >= MAX_OTP_ATTEMPTS ? 'locked' : 'wrong' };
+    }
+    await tx.query(`UPDATE otp_challenges SET consumed_at=now() WHERE id=$1`, [ch.id]);
+    return null;
+  }
+
+  /** Adds a mobile number checked with the RocksCart SMS code (POST /v1/auth/otp/request first). */
+  async attachPhoneByCode(accountId: string, phoneRaw: string, code: string) {
+    const phone = normalisePhone(phoneRaw);
+    const result = await this.db.tx(async (tx) => {
+      const checked = await this.consumeOtp(tx, phone, code);
+      if (checked) return checked;
+      const other = await tx.one(`SELECT 1 FROM accounts WHERE phone_e164=$1 AND id<>$2`, [phone, accountId]);
+      if (other) return { error: 'in_use' as const };
+      await tx.query(`UPDATE accounts SET phone_e164=$2, updated_at=now() WHERE id=$1`, [accountId, phone]);
+      return null;
+    });
+    if (result?.error === 'in_use') throw conflict('phone_in_use', 'This mobile number is already linked to another account. Sign in with it instead.');
+    if (result?.error === 'locked') throw new ApiError(429, 'otp_locked', 'Too many wrong tries. Please request a new code.');
+    if (result) throw badRequest('otp_invalid', 'That code is incorrect or has expired.');
+    return this.profile(accountId);
   }
 
   /** Adds a Firebase-verified mobile number to the signed-in customer (for example after Google sign-in). */
