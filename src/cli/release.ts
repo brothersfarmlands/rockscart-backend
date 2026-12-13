@@ -11,7 +11,17 @@ import { createAdmin } from './create-admin';
 import { migrate } from './migrate';
 import { seedCatalogue } from './seed-catalogue';
 
+// Names the setting at fault without printing it, since connection strings hold passwords.
+function checkUrl(name: string) {
+  const v = process.env[name];
+  if (!v) return;
+  try { new URL(v); } catch {
+    throw new Error(`${name} is not a valid URL. Remove any [ ] around the password, and if the password has symbols such as @ # / ? % : reset it to letters and digits only.`);
+  }
+}
+
 async function main() {
+  for (const n of ['DATABASE_URL', 'MIGRATE_DATABASE_URL', 'S3_ENDPOINT', 'PUBLIC_MEDIA_BASE_URL']) checkUrl(n);
   const config = loadConfig();
   const ownerUrl = process.env.MIGRATE_DATABASE_URL ?? config.databaseUrl;
   await migrate(ownerUrl, process.env.API_DB_ROLE);
