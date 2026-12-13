@@ -38,7 +38,7 @@ services:
       - key: ONLINE_PAYMENTS
         value: disabled
       - key: CORS_ORIGINS
-        value: https://www.rockscart.com,https://rockscart.com
+        value: https://www.rockscart.com,https://rockscart.com,https://brothersfarmlands.github.io
       - key: STORAGE_DRIVER
         value: s3
       - key: S3_ENDPOINT
