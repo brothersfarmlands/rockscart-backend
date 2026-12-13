@@ -33,6 +33,8 @@ services:
         generateValue: true
       - key: SEED_DEMO_STOCK
         value: "true"
+      - key: FIREBASE_PROJECT_ID
+        value: rockscart
       - key: ONLINE_PAYMENTS
         value: disabled
       - key: CORS_ORIGINS
