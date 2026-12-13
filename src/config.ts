@@ -13,7 +13,11 @@ export interface Config {
     devFixedCode?: string;
   };
   sms: { webhookUrl?: string; webhookToken?: string };
-  whatsapp: { webhookUrl?: string; webhookToken?: string };
+  whatsapp: {
+    webhookUrl?: string; webhookToken?: string;
+    /** WhatsApp Cloud API (Meta) directly, without a relay. */
+    cloud?: { token: string; phoneNumberId: string; apiBase: string; template?: string; templateLang: string; templateParams: boolean };
+  };
   push: { webhookUrl?: string; webhookToken?: string };
   onlinePayments: 'disabled' | 'demo' | 'razorpay';
   firebase?: { projectId: string; serviceAccount?: { clientEmail: string; privateKey: string }; certsUrl: string; tokenUrl: string; fcmBase: string };
@@ -93,7 +97,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       devFixedCode,
     },
     sms: { webhookUrl: env.SMS_WEBHOOK_URL || undefined, webhookToken: env.SMS_WEBHOOK_TOKEN || undefined },
-    whatsapp: { webhookUrl: env.WHATSAPP_WEBHOOK_URL || undefined, webhookToken: env.WHATSAPP_WEBHOOK_TOKEN || undefined },
+    whatsapp: {
+      webhookUrl: env.WHATSAPP_WEBHOOK_URL || undefined, webhookToken: env.WHATSAPP_WEBHOOK_TOKEN || undefined,
+      cloud: env.WHATSAPP_CLOUD_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID ? {
+        token: env.WHATSAPP_CLOUD_TOKEN,
+        phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
+        apiBase: (env.WHATSAPP_API_BASE ?? 'https://graph.facebook.com/v23.0').replace(/\/+$/, ''),
+        template: env.WHATSAPP_TEMPLATE || undefined,
+        templateLang: env.WHATSAPP_TEMPLATE_LANG || 'en_US',
+        templateParams: bool(env, 'WHATSAPP_TEMPLATE_PARAMS', false),
+      } : undefined,
+    },
     push: { webhookUrl: env.PUSH_WEBHOOK_URL || undefined, webhookToken: env.PUSH_WEBHOOK_TOKEN || undefined },
     onlinePayments,
     firebase: env.FIREBASE_PROJECT_ID ? {

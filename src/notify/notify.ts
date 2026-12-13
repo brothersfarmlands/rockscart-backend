@@ -25,6 +25,38 @@ export async function postWebhook(url: string, token: string | undefined, payloa
   }
 }
 
+/**
+ * Sends one WhatsApp message through Meta's WhatsApp Cloud API.
+ * With a template name it sends that approved template (title and body as its two body
+ * parameters when templateParams is on); without one it sends plain text, which WhatsApp only
+ * delivers within 24 hours of the customer's last message.
+ */
+export async function sendWhatsAppCloud(cfg: NonNullable<Config['whatsapp']['cloud']>, toE164: string, title: string, body: string): Promise<WebhookResult> {
+  const message = cfg.template
+    ? {
+        type: 'template',
+        template: {
+          name: cfg.template, language: { code: cfg.templateLang },
+          ...(cfg.templateParams ? { components: [{ type: 'body', parameters: [{ type: 'text', text: title }, { type: 'text', text: body }] }] } : {}),
+        },
+      }
+    : { type: 'text', text: { body: `*${title}*\n${body}` } };
+  try {
+    const res = await fetch(`${cfg.apiBase}/${encodeURIComponent(cfg.phoneNumberId)}/messages`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.token}` },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: toE164.replace(/^\+/, ''), ...message }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const out = (await res.json().catch(() => ({}))) as { messages?: { id?: unknown }[]; error?: { code?: unknown } };
+    if (!res.ok) return { ok: false, error: `whatsapp_${typeof out.error?.code === 'number' ? out.error.code : res.status}` };
+    const id = out.messages?.[0]?.id;
+    return { ok: true, id: typeof id === 'string' ? id.slice(0, 200) : undefined };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'network_error' };
+  }
+}
+
 export interface NewNotification {
   recipientId: string;
   orderId?: string | null;
@@ -130,6 +162,10 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
       if (!n.whatsapp_opt_in) return { state: 'suppressed', error: 'consent_withdrawn' };
       if (!n.phone_e164) return { state: 'suppressed', error: 'no_phone' };
       const cfg = this.config.whatsapp;
+      if (cfg.cloud) {
+        const r = await sendWhatsAppCloud(cfg.cloud, n.phone_e164, n.title, n.body);
+        return r.ok ? { state: 'sent', id: r.id } : { state: 'failed', error: r.error ?? 'failed' };
+      }
       if (!cfg.webhookUrl) return { state: 'suppressed', error: 'provider_not_configured' };
       const r = await postWebhook(cfg.webhookUrl, cfg.webhookToken, { channel: 'whatsapp', to: n.phone_e164, template: n.event_type, title: n.title, body: n.body, data });
       return r.ok ? { state: 'sent', id: r.id } : { state: 'failed', error: r.error ?? 'failed' };
