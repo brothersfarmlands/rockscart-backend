@@ -1,0 +1,57 @@
+# Free staging API on Render. Database and file storage live on Supabase (see docs/render.md).
+# Values marked sync: false are typed once in the Render dashboard; secrets marked generateValue are made by Render.
+services:
+  - type: web
+    name: rockscart-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: feat/firebase-auth-push
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:render
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_ENV
+        value: development
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_STARTUP_OPTIONS
+        value: "off"
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_SECRET
+        generateValue: true
+      - key: OTP_EXPOSE_DEV_CODE
+        value: "true"
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        value: info@brothersfarmlands.com
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO_STOCK
+        value: "true"
+      - key: ONLINE_PAYMENTS
+        value: disabled
+      - key: CORS_ORIGINS
+        value: https://www.rockscart.com,https://rockscart.com
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: ap-south-1
+      - key: S3_BUCKET_PUBLIC
+        value: rockscart-public
+      - key: S3_BUCKET_PRIVATE
+        value: rockscart-private
+      - key: S3_FORCE_PATH_STYLE
+        value: "true"
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: PUBLIC_MEDIA_BASE_URL
+        sync: false

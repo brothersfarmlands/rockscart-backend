@@ -13,3 +13,15 @@ ALTER ROLE postgres SET search_path = rockscart, public;
 ```
 
 The free web service sleeps after 15 minutes idle; the first request after that takes about a minute.
+
+## One-click setup
+
+`render.yaml` describes the service. In Render choose **New > Blueprint**, pick this repo, then fill the values it asks for:
+
+- `DATABASE_URL`: Supabase **Connect > Session pooler** string with the real password, plus `?uselibpqcompat=true&sslmode=require`.
+- `BOOTSTRAP_ADMIN_PASSWORD`: the first Super Admin's password (you choose it; at least 10 characters).
+- `S3_ENDPOINT`: `https://<project-ref>.supabase.co/storage/v1/s3`
+- `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`: Supabase **Storage > S3 > Access keys**.
+- `PUBLIC_MEDIA_BASE_URL`: `https://<project-ref>.supabase.co/storage/v1/object/public/rockscart-public`
+
+Create the buckets `rockscart-public` (public) and `rockscart-private` (private) in Supabase Storage first.
