@@ -68,14 +68,14 @@ ONLINE_PAYMENTS=disabled
 STORAGE_DRIVER=local
 STORAGE_DIR=$APP/storage
 PUBLIC_MEDIA_BASE_URL=https://$SITE_HOST/media
-CORS_ORIGINS=https://$SITE_HOST
+CORS_ORIGINS=https://$SITE_HOST,https://www.rockscart.com,https://rockscart.com
 BUSINESS_TIMEZONE=Asia/Kolkata
 OUTBOX_WORKER=true
 ENVEOF
   chmod 600 $ENV && chown rockscart: $ENV
   FIRST_INSTALL=1
 fi
-sed -i "s#^PUBLIC_MEDIA_BASE_URL=.*#PUBLIC_MEDIA_BASE_URL=https://$SITE_HOST/media#; s#^CORS_ORIGINS=.*#CORS_ORIGINS=https://$SITE_HOST#" $ENV
+sed -i "s#^PUBLIC_MEDIA_BASE_URL=.*#PUBLIC_MEDIA_BASE_URL=https://$SITE_HOST/media#; s#^CORS_ORIGINS=.*#CORS_ORIGINS=https://$SITE_HOST,https://www.rockscart.com,https://rockscart.com#" $ENV
 
 fetch() { # repo ref dir
   if [ -d "$3/.git" ]; then git -C "$3" fetch -q origin "$2" && git -C "$3" checkout -q -f FETCH_HEAD
