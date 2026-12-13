@@ -44,7 +44,7 @@ services:
       - key: ONLINE_PAYMENTS
         value: razorpay
       - key: CORS_ORIGINS
-        value: https://www.rockscart.com,https://rockscart.com,https://brothersfarmlands.github.io
+        value: https://www.rockscart.com,https://rockscart.com,https://admin.rockscart.com,https://brothersfarmlands.github.io
       - key: STORAGE_DRIVER
         value: s3
       - key: S3_ENDPOINT
