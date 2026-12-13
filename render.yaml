@@ -35,8 +35,14 @@ services:
         value: "true"
       - key: FIREBASE_PROJECT_ID
         value: rockscart
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
       - key: ONLINE_PAYMENTS
-        value: disabled
+        value: razorpay
       - key: CORS_ORIGINS
         value: https://www.rockscart.com,https://rockscart.com,https://brothersfarmlands.github.io
       - key: STORAGE_DRIVER
