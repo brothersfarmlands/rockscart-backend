@@ -30,7 +30,7 @@ services:
       - key: BOOTSTRAP_ADMIN_EMAIL
         value: info@brothersfarmlands.com
       - key: BOOTSTRAP_ADMIN_PASSWORD
-        sync: false
+        generateValue: true
       - key: SEED_DEMO_STOCK
         value: "true"
       - key: ONLINE_PAYMENTS
