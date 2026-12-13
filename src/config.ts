@@ -15,7 +15,8 @@ export interface Config {
   sms: { webhookUrl?: string; webhookToken?: string };
   whatsapp: { webhookUrl?: string; webhookToken?: string };
   push: { webhookUrl?: string; webhookToken?: string };
-  onlinePayments: 'disabled' | 'demo';
+  onlinePayments: 'disabled' | 'demo' | 'razorpay';
+  razorpay?: { keyId: string; keySecret: string; webhookSecret?: string; apiBase: string; paymentTimeoutMinutes: number };
   storage: {
     driver: 'local' | 's3';
     dir: string;
@@ -50,7 +51,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (jwtSecret.length < 32 || otpSecret.length < 32) throw new Error('JWT_SECRET and OTP_SECRET must be at least 32 characters');
   if (jwtSecret === otpSecret) throw new Error('JWT_SECRET and OTP_SECRET must be different');
   const onlinePayments = (env.ONLINE_PAYMENTS ?? 'disabled') as Config['onlinePayments'];
-  if (!['disabled', 'demo'].includes(onlinePayments)) throw new Error('ONLINE_PAYMENTS must be disabled or demo');
+  if (!['disabled', 'demo', 'razorpay'].includes(onlinePayments)) throw new Error('ONLINE_PAYMENTS must be disabled, demo or razorpay');
   const exposeDevCode = bool(env, 'OTP_EXPOSE_DEV_CODE');
   const otpLength = Math.min(8, Math.max(4, int(env, 'OTP_LENGTH', 4)));
   const devFixedCode = env.OTP_DEV_FIXED_CODE?.trim() || undefined;
@@ -65,6 +66,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (exposeDevCode) throw new Error('OTP_EXPOSE_DEV_CODE cannot be true in production');
     if (devFixedCode) throw new Error('OTP_DEV_FIXED_CODE cannot be set in production');
     if (onlinePayments === 'demo') throw new Error('ONLINE_PAYMENTS=demo cannot be used in production');
+    if (onlinePayments === 'razorpay' && !env.RAZORPAY_WEBHOOK_SECRET) throw new Error('RAZORPAY_WEBHOOK_SECRET is required in production');
     if (!env.SMS_WEBHOOK_URL) throw new Error('SMS_WEBHOOK_URL is required in production so customers receive their OTP');
   }
   const timezone = env.BUSINESS_TIMEZONE ?? 'Asia/Kolkata';
@@ -93,6 +95,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     whatsapp: { webhookUrl: env.WHATSAPP_WEBHOOK_URL || undefined, webhookToken: env.WHATSAPP_WEBHOOK_TOKEN || undefined },
     push: { webhookUrl: env.PUSH_WEBHOOK_URL || undefined, webhookToken: env.PUSH_WEBHOOK_TOKEN || undefined },
     onlinePayments,
+    razorpay: onlinePayments === 'razorpay' ? {
+      keyId: need(env, 'RAZORPAY_KEY_ID'),
+      keySecret: need(env, 'RAZORPAY_KEY_SECRET'),
+      webhookSecret: env.RAZORPAY_WEBHOOK_SECRET || undefined,
+      apiBase: (env.RAZORPAY_API_BASE ?? 'https://api.razorpay.com').replace(/\/+$/, ''),
+      paymentTimeoutMinutes: int(env, 'PAYMENT_TIMEOUT_MINUTES', 30),
+    } : undefined,
     storage: {
       driver,
       dir: env.STORAGE_DIR ?? './storage',

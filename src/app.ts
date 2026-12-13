@@ -9,7 +9,7 @@ import { Db } from './db';
 import { LocalStorage, STORAGE, Storage } from './storage/storage';
 
 export async function createApp(): Promise<INestApplication> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'], rawBody: true });
   const config = app.get<Config>(CONFIG);
   app.disable('x-powered-by');
   app.set('trust proxy', 1);

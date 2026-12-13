@@ -26,7 +26,7 @@ Direct SQL is used instead of an ORM because checkout needs row locks, the stock
 
 - **The Super Admin / Rider web portal screens.** This package is the API they will use.
 - **The Flutter app is not yet connected.** It still uses its built-in sample data; `docs/api.md` maps each app action to its API call.
-- **Online payments (UPI / cards).** Only Cash on Delivery is real. A payment gateway (for example Razorpay) must be added before taking money online.
+- ~~Online payments~~ **Razorpay is now built in** (`ONLINE_PAYMENTS=razorpay`, see `docs/payments.md`). Items added to an existing order are still paid on delivery.
 - **Real SMS, WhatsApp and push delivery.** The API hands each message to a webhook URL you configure; a small relay to your chosen provider (MSG91, Twilio, WhatsApp Business, Firebase) is still to be written. Until then messages are recorded but not sent.
 - Server-side cart, saved cards/UPI ids, chatbot-answer editing endpoints, sub-category editing endpoints (tables exist; edit by SQL for now).
 

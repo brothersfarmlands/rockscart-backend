@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { CatalogueService, MAX_QTY_PER_LINE } from '../catalogue/catalogue.service';
 import { ApiError, badRequest, conflict, forbidden, notFound } from '../common/http';
+import { CONFIG, Config } from '../config';
 import { Db, Queryable, Tx, isUniqueViolation } from '../db';
 import { notify } from '../notify/notify';
 import { STORAGE, Storage, sniffImage } from '../storage/storage';
@@ -19,7 +20,8 @@ const num = (n: number) => `RC${n}`;
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly db: Db, private readonly catalogue: CatalogueService, @Inject(STORAGE) private readonly storage: Storage) {}
+  constructor(private readonly db: Db, private readonly catalogue: CatalogueService, @Inject(STORAGE) private readonly storage: Storage,
+    @Inject(CONFIG) private readonly config: Config) {}
 
   // ---------- shared building blocks ----------
 
@@ -68,8 +70,8 @@ export class OrdersService {
   }
 
   private async recordPayment(tx: Tx, p: { orderId: string; additionId: string | null; method: PaymentMethod; amount: number; key: string }) {
-    // Cash is collected at the door. "demo" marks online payments as paid without a gateway (never in production).
-    const [provider, status] = p.method === 'cod' ? ['cod', 'pending'] : ['demo', 'paid'];
+    // Cash is collected at the door. Razorpay payments wait for a verified payment; "demo" marks them paid without a gateway (never in production).
+    const [provider, status] = p.method === 'cod' ? ['cod', 'pending'] : this.config.onlinePayments === 'razorpay' ? ['razorpay', 'pending'] : ['demo', 'paid'];
     await tx.query(
       `INSERT INTO payments(order_id, addition_id, method, provider, status, amount_paise, idempotency_key) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [p.orderId, p.additionId, p.method, provider, status, p.amount, p.key]);
@@ -163,6 +165,10 @@ export class OrdersService {
   /** "Forgot to add something?" – extra items on an order inside its time window, with no delivery fee. */
   async addItems(customerId: string, orderId: string, input: { items: ItemInput[]; paymentMethod: PaymentMethod }, idempotencyKey: string) {
     this.checkMethod(input.paymentMethod);
+    // Online payment for added items needs its own pending/confirm flow; until then they are paid at the door.
+    if (this.config.onlinePayments === 'razorpay' && input.paymentMethod !== 'cod') {
+      throw badRequest('payment_method_unavailable', 'Items added to an order are paid on delivery (cash or UPI to the rider).');
+    }
     await this.db.tx(async (tx) => {
       await this.lockCustomer(tx, customerId);
       const o = await tx.one<{ id: string; order_number: number; ok: boolean }>(
@@ -184,10 +190,10 @@ export class OrdersService {
     return this.getOne({ view: 'customer', orderId, actorId: customerId });
   }
 
-  async cancel(orderId: string, actor: { id: string; view: 'customer' | 'admin' }, note?: string) {
+  async cancel(orderId: string, actor: { id: string | null; view: 'customer' | 'admin' | 'system' }, note?: string) {
     await this.db.tx(async (tx) => {
       const o = await tx.one<{ id: string; status: string; customer_id: string; order_number: number }>(
-        `SELECT id, status, customer_id, order_number FROM orders WHERE id=$1 ${actor.view === 'customer' ? 'AND customer_id=$2' : 'AND $2::uuid IS NOT NULL'} FOR UPDATE`, [orderId, actor.id]);
+        `SELECT id, status, customer_id, order_number FROM orders WHERE id=$1 ${actor.view === 'customer' ? 'AND customer_id=$2' : actor.view === 'system' ? 'AND $2::uuid IS NULL' : 'AND $2::uuid IS NOT NULL'} FOR UPDATE`, [orderId, actor.id]);
       if (!o) throw notFound('Order not found.');
       if (o.status === 'cancelled') return;
       if (o.status === 'delivered') throw conflict('cannot_cancel', 'A delivered order cannot be cancelled.');

@@ -156,7 +156,7 @@ export class CatalogueService {
   }
 
   paymentMethods(): ('cod' | 'upi' | 'card')[] {
-    return this.config.onlinePayments === 'demo' ? ['cod', 'upi', 'card'] : ['cod'];
+    return this.config.onlinePayments === 'disabled' ? ['cod'] : ['cod', 'upi', 'card'];
   }
 
   async setting<T>(key: string, fallback: T): Promise<T> {
