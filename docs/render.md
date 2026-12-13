@@ -23,6 +23,6 @@ The free web service sleeps after 15 minutes idle; the first request after that 
 - `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`: Supabase **Storage > S3 > Access keys**.
 - `PUBLIC_MEDIA_BASE_URL`: `https://<project-ref>.supabase.co/storage/v1/object/public/rockscart-public`
 
-Render generates `BOOTSTRAP_ADMIN_PASSWORD`; read it on the service's Environment page.
+Render generates `BOOTSTRAP_ADMIN_PASSWORD`; read it on the service's Environment page. Changing it there and redeploying resets that admin's password (at least 10 characters). A password changed in the admin panel is overwritten by this setting on the next restart, so change it here instead.
 
 Create the buckets `rockscart-public` (public) and `rockscart-private` (private) in Supabase Storage first.

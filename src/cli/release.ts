@@ -3,6 +3,7 @@
 //   2. loads the app catalogue once, into an empty database,
 //   3. creates the first Super Admin from BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD if none exists yet.
 // Every step is safe to repeat on each start.
+import { argon2Verify } from 'hash-wasm';
 import { Client } from 'pg';
 import { loadConfig } from '../config';
 import { Db } from '../db';
@@ -46,11 +47,22 @@ async function main() {
       console.log('empty catalogue: loading the app products');
       await seedCatalogue(db, createStorage(config), { demoStock: process.env.SEED_DEMO_STOCK === 'true' });
     }
-    const email = process.env.BOOTSTRAP_ADMIN_EMAIL; const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
-    const admins = (await db.one<{ n: number }>(`SELECT count(*)::int AS n FROM account_roles WHERE role_code='super_admin'`))!.n;
-    if (admins === 0 && email && password) {
-      await createAdmin(db, email, 'Super Admin', password);
-      console.log(`first Super Admin created: ${email.toLowerCase()}`);
+    // BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD are the source of truth for that one Super Admin:
+    // created when missing, and its password reset whenever the setting changes. Never stops the API from starting.
+    const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase(); const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
+    if (email && password) {
+      const acc = await db.one<{ password_hash: string | null; admin: boolean }>(
+        `SELECT a.password_hash, EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=a.id AND r.role_code='super_admin') AS admin
+           FROM accounts a WHERE a.email=$1`, [email]);
+      const same = !!acc?.admin && !!acc.password_hash && (await argon2Verify({ password, hash: acc.password_hash }).catch(() => false));
+      if (!same) {
+        try {
+          await createAdmin(db, email, 'Super Admin', password);
+          console.log(acc?.admin ? `Super Admin password updated from BOOTSTRAP_ADMIN_PASSWORD: ${email}` : `Super Admin ready: ${email}`);
+        } catch (e) {
+          console.warn(`BOOTSTRAP_ADMIN_PASSWORD not applied: ${e instanceof Error ? e.message : e}`);
+        }
+      }
     }
   } finally {
     await db.close();
