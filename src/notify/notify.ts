@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { CONFIG, Config } from '../config';
 import { Db, Queryable } from '../db';
+import { Firebase } from '../firebase/firebase';
 
 export interface WebhookResult { ok: boolean; id?: string; error?: string }
 
@@ -63,7 +64,7 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Outbox');
   private timer?: NodeJS.Timeout;
   private running = false;
-  constructor(private readonly db: Db, @Inject(CONFIG) private readonly config: Config) {}
+  constructor(private readonly db: Db, @Inject(CONFIG) private readonly config: Config, private readonly firebase: Firebase) {}
 
   onModuleInit() {
     if (!this.config.worker.enabled || this.config.env === 'test') return;
@@ -137,6 +138,15 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
     const tokens = (await this.db.query<{ token: string; platform: string }>(
       `SELECT token, platform FROM device_tokens WHERE account_id=$1 AND enabled`, [n.recipient_id])).rows;
     if (tokens.length === 0) return { state: 'suppressed', error: 'no_device' };
+    if (this.firebase.canPush) {
+      // Straight to Firebase Cloud Messaging; dead device tokens are switched off.
+      const r = await this.firebase.push(tokens.map((t) => t.token), {
+        title: n.title, body: n.body,
+        data: Object.fromEntries(Object.entries(data).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])),
+      });
+      if (r.dead.length) await this.db.query(`UPDATE device_tokens SET enabled=false WHERE token = ANY($1)`, [r.dead]);
+      return r.sent > 0 ? { state: 'sent' } : r.error === 'no_valid_device' ? { state: 'suppressed', error: 'no_device' } : { state: 'failed', error: r.error ?? 'failed' };
+    }
     const cfg = this.config.push;
     if (!cfg.webhookUrl) return { state: 'suppressed', error: 'provider_not_configured' };
     const r = await postWebhook(cfg.webhookUrl, cfg.webhookToken, { channel: 'push', tokens, title: n.title, body: n.body, data });

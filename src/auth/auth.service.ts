@@ -2,9 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { argon2Verify, argon2id } from 'hash-wasm';
 import * as jwt from 'jsonwebtoken';
-import { ApiError, Role, badRequest, forbidden, normalisePhone, unauthorized } from '../common/http';
+import { ApiError, Role, badRequest, conflict, forbidden, normalisePhone, unauthorized } from '../common/http';
 import { CONFIG, Config } from '../config';
-import { Db, Queryable } from '../db';
+import { Db, Queryable, Tx } from '../db';
+import { Firebase } from '../firebase/firebase';
 import { postWebhook } from '../notify/notify';
 
 export async function hashPassword(password: string): Promise<string> {
@@ -22,7 +23,7 @@ export interface Profile { id: string; phone: string | null; email: string | nul
 export class AuthService {
   private readonly log = new Logger('Auth');
   private dummyHash?: Promise<string>;
-  constructor(private readonly db: Db, @Inject(CONFIG) private readonly config: Config) {}
+  constructor(private readonly db: Db, @Inject(CONFIG) private readonly config: Config, private readonly firebase: Firebase) {}
 
   private digest(challengeId: string, phone: string, code: string) {
     // Keyed HMAC: a leaked database alone cannot be used to recover the short codes.
@@ -83,12 +84,23 @@ export class AuthService {
         return { error: ch.attempts + 1 >= MAX_OTP_ATTEMPTS ? ('locked' as const) : ('wrong' as const) };
       }
       await tx.query(`UPDATE otp_challenges SET consumed_at=now() WHERE id=$1`, [ch.id]);
-      const acc = await tx.one<{ id: string; active: boolean }>(
-        `INSERT INTO accounts(phone_e164, display_name) VALUES ($1,'')
-         ON CONFLICT (phone_e164) DO UPDATE SET updated_at=now() RETURNING id, active`, [phone]);
+      return this.signInCustomer(tx, { phone }, whatsappOptIn);
+    });
+    return this.finishSignIn(outcome);
+  }
+
+  /** Finds or creates the customer for a verified phone (SMS code) or verified Google email, and opens a session. */
+  private async signInCustomer(tx: Tx, who: { phone?: string; email?: string; name?: string }, whatsappOptIn: boolean | undefined) {
+      const acc = who.phone
+        ? await tx.one<{ id: string; active: boolean }>(
+          `INSERT INTO accounts(phone_e164, display_name) VALUES ($1,'')
+           ON CONFLICT (phone_e164) DO UPDATE SET updated_at=now() RETURNING id, active`, [who.phone])
+        : await tx.one<{ id: string; active: boolean }>(
+          `INSERT INTO accounts(email, display_name) VALUES ($1,$2)
+           ON CONFLICT (email) DO UPDATE SET updated_at=now() RETURNING id, active`, [who.email, who.name ?? '']);
       if (!acc!.active) return { error: 'blocked' as const };
       const staff = await tx.one(`SELECT 1 FROM account_roles WHERE account_id=$1 AND role_code <> 'customer'`, [acc!.id]);
-      // Staff use their password in the portal; a short SMS code must never open staff access.
+      // Staff use their password in the portal; a customer sign-in must never open staff access.
       if (staff) return { error: 'staff' as const };
       await tx.query(`INSERT INTO account_roles(account_id, role_code) VALUES ($1,'customer') ON CONFLICT DO NOTHING`, [acc!.id]);
       const optIn = whatsappOptIn === true;
@@ -101,7 +113,9 @@ export class AuthService {
            whatsapp_consent_source = CASE WHEN $3 AND $2 THEN 'login_checkbox' ELSE customer_preferences.whatsapp_consent_source END,
            updated_at = now()`, [acc!.id, optIn, whatsappOptIn !== undefined]);
       return { accountId: acc!.id, tokens: await this.issue(tx, acc!.id) };
-    });
+  }
+
+  private async finishSignIn(outcome: { error: 'blocked' | 'staff' | 'locked' | 'expired' | 'wrong' } | { accountId: string; tokens: Tokens }) {
     if ('error' in outcome) {
       if (outcome.error === 'blocked') throw forbidden('This account has been blocked. Please contact support.');
       if (outcome.error === 'staff') throw forbidden('Staff accounts sign in from the staff portal.');
@@ -109,6 +123,30 @@ export class AuthService {
       throw badRequest('otp_invalid', 'That code is incorrect or has expired.');
     }
     return { ...outcome.tokens, profile: await this.profile(outcome.accountId) };
+  }
+
+  /** Sign-in with a Firebase ID token: phone number verified by Firebase SMS, or a Google account. */
+  async firebaseSignIn(idToken: string, whatsappOptIn: boolean | undefined) {
+    const id = await this.firebase.verify(idToken);
+    let who: { phone?: string; email?: string; name?: string };
+    if (id.phone) who = { phone: normalisePhone(id.phone) };
+    else if (id.email && id.emailVerified && id.provider === 'google.com') who = { email: id.email.toLowerCase(), name: id.name };
+    else throw badRequest('firebase_identity_unsupported', 'Sign in with your mobile number or Google account.');
+    const outcome = await this.db.tx((tx) => this.signInCustomer(tx, who, whatsappOptIn));
+    return this.finishSignIn(outcome);
+  }
+
+  /** Adds a Firebase-verified mobile number to the signed-in customer (for example after Google sign-in). */
+  async attachPhone(accountId: string, idToken: string) {
+    const id = await this.firebase.verify(idToken);
+    if (!id.phone) throw badRequest('phone_not_verified', 'Verify your mobile number first.');
+    const phone = normalisePhone(id.phone);
+    await this.db.tx(async (tx) => {
+      const other = await tx.one(`SELECT 1 FROM accounts WHERE phone_e164=$1 AND id<>$2`, [phone, accountId]);
+      if (other) throw conflict('phone_in_use', 'This mobile number is already linked to another account. Sign in with it instead.');
+      await tx.query(`UPDATE accounts SET phone_e164=$2, updated_at=now() WHERE id=$1`, [accountId, phone]);
+    });
+    return this.profile(accountId);
   }
 
   async staffLogin(emailRaw: string, password: string) {

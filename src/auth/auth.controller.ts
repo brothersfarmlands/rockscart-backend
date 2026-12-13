@@ -23,6 +23,13 @@ export class AuthController {
     return this.auth.verifyOtp(b.phone, b.code, b.whatsappOptIn);
   }
 
+  /** Mobile-number (Firebase SMS) or Google sign-in done in the app with Firebase Auth. */
+  @Public() @Post('firebase') @HttpCode(200)
+  firebase(@Body() body: unknown) {
+    const b = parse(z.strictObject({ idToken: z.string().min(100).max(5000), whatsappOptIn: z.boolean().optional() }), body);
+    return this.auth.firebaseSignIn(b.idToken, b.whatsappOptIn);
+  }
+
   @Public() @Post('staff/login') @HttpCode(200)
   staff(@Body() body: unknown) {
     const b = parse(staffLogin, body);

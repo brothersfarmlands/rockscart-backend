@@ -29,6 +29,12 @@ export class CustomerController {
     return this.auth.profile(a.id);
   }
 
+  /** Adds a mobile number verified with Firebase SMS (needed after Google sign-in, for delivery and WhatsApp). */
+  @Put('phone')
+  phone(@CurrentActor() a: Actor, @Body() body: unknown) {
+    return this.auth.attachPhone(a.id, parse(z.strictObject({ idToken: z.string().min(100).max(5000) }), body).idToken);
+  }
+
   @Patch()
   async update(@CurrentActor() a: Actor, @Body() body: unknown) {
     const b = parse(z.strictObject({ name: text(80).optional(), email: z.string().email().max(200).nullable().optional() }), body);

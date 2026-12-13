@@ -16,6 +16,7 @@ export interface Config {
   whatsapp: { webhookUrl?: string; webhookToken?: string };
   push: { webhookUrl?: string; webhookToken?: string };
   onlinePayments: 'disabled' | 'demo' | 'razorpay';
+  firebase?: { projectId: string; serviceAccount?: { clientEmail: string; privateKey: string }; certsUrl: string; tokenUrl: string; fcmBase: string };
   razorpay?: { keyId: string; keySecret: string; webhookSecret?: string; apiBase: string; paymentTimeoutMinutes: number };
   storage: {
     driver: 'local' | 's3';
@@ -95,6 +96,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     whatsapp: { webhookUrl: env.WHATSAPP_WEBHOOK_URL || undefined, webhookToken: env.WHATSAPP_WEBHOOK_TOKEN || undefined },
     push: { webhookUrl: env.PUSH_WEBHOOK_URL || undefined, webhookToken: env.PUSH_WEBHOOK_TOKEN || undefined },
     onlinePayments,
+    firebase: env.FIREBASE_PROJECT_ID ? {
+      projectId: env.FIREBASE_PROJECT_ID,
+      serviceAccount: env.FIREBASE_SERVICE_ACCOUNT_JSON ? serviceAccount(env.FIREBASE_SERVICE_ACCOUNT_JSON) : undefined,
+      certsUrl: env.FIREBASE_CERTS_URL ?? 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
+      tokenUrl: env.GOOGLE_TOKEN_URL ?? 'https://oauth2.googleapis.com/token',
+      fcmBase: (env.FCM_API_BASE ?? 'https://fcm.googleapis.com').replace(/\/+$/, ''),
+    } : undefined,
     razorpay: onlinePayments === 'razorpay' ? {
       keyId: need(env, 'RAZORPAY_KEY_ID'),
       keySecret: need(env, 'RAZORPAY_KEY_SECRET'),
@@ -120,5 +128,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     corsOrigins: (env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     worker: { enabled: bool(env, 'OUTBOX_WORKER', true), intervalMs: int(env, 'OUTBOX_INTERVAL_MS', 5000) },
   };
+}
+/** The Firebase service-account key, as raw JSON or base64 of it (easier to paste into a hosting panel). */
+function serviceAccount(v: string): { clientEmail: string; privateKey: string } {
+  const text = v.trim().startsWith('{') ? v : Buffer.from(v, 'base64').toString('utf8');
+  const j = JSON.parse(text) as { client_email?: string; private_key?: string };
+  if (!j.client_email || !j.private_key) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON must contain client_email and private_key');
+  return { clientEmail: j.client_email, privateKey: j.private_key };
 }
 export const CONFIG = Symbol('CONFIG');
