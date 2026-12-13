@@ -14,7 +14,9 @@
     "seed:catalogue": "node dist/cli/seed-catalogue.js",
     "create-admin": "node dist/cli/create-admin.js",
     "worker": "node dist/cli/worker.js",
-    "test": "npm run build && node --test --test-concurrency=1 dist/test/auth.test.js dist/test/shop.test.js dist/test/staff.test.js dist/test/manage.test.js dist/test/payments.test.js dist/test/firebase.test.js"
+    "test": "npm run build && node --test --test-concurrency=1 dist/test/auth.test.js dist/test/shop.test.js dist/test/staff.test.js dist/test/manage.test.js dist/test/payments.test.js dist/test/firebase.test.js",
+    "release": "node dist/cli/release.js",
+    "start:render": "node dist/cli/release.js && node dist/main.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",

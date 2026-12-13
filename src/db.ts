@@ -11,7 +11,10 @@ export interface Queryable {
 export class Db implements Queryable {
   readonly pool: Pool;
   constructor(databaseUrl: string) {
-    this.pool = new Pool({ connectionString: databaseUrl, max: 10, options: '-c search_path=rockscart,public' });
+    // Some poolers (Supabase, PgBouncer) refuse startup options: set DB_STARTUP_OPTIONS=off there; the release step
+    // then stores search_path on the database logins instead (src/cli/release.ts).
+    const options = process.env.DB_STARTUP_OPTIONS === 'off' ? undefined : '-c search_path=rockscart,public';
+    this.pool = new Pool({ connectionString: databaseUrl, max: Number(process.env.DB_POOL_MAX ?? 10), options });
   }
   query<T extends QueryResultRow = any>(text: string, params?: unknown[]) {
     return this.pool.query<T>(text, params as any[]);
