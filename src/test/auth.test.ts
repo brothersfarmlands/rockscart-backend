@@ -12,7 +12,7 @@ test('production refuses demo shortcuts and weak secrets', () => {
   assert.doesNotThrow(() => loadConfig(base));
   assert.throws(() => loadConfig({ ...base, OTP_EXPOSE_DEV_CODE: 'true' }), /OTP_EXPOSE_DEV_CODE/);
   assert.throws(() => loadConfig({ ...base, ONLINE_PAYMENTS: 'demo' }), /ONLINE_PAYMENTS/);
-  assert.throws(() => loadConfig({ ...base, SMS_WEBHOOK_URL: '' }), /SMS_WEBHOOK_URL/);
+  assert.throws(() => loadConfig({ ...base, SMS_WEBHOOK_URL: '' }), /SMS provider/);
   assert.throws(() => loadConfig({ ...base, JWT_SECRET: 'short' }), /32 characters/);
 });
 

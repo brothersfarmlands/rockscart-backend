@@ -12,7 +12,13 @@ export interface Config {
     /** Development only: every phone number gets this code instead of a random one. */
     devFixedCode?: string;
   };
-  sms: { webhookUrl?: string; webhookToken?: string };
+  sms: {
+    webhookUrl?: string; webhookToken?: string;
+    /** 2Factor.in: sends our own code with an approved DLT template. */
+    twoFactor?: { apiKey: string; template?: string; apiBase: string };
+    /** MSG91 OTP API (v5): sends our own code with an approved DLT template. */
+    msg91?: { authKey: string; templateId: string; apiBase: string };
+  };
   whatsapp: {
     webhookUrl?: string; webhookToken?: string;
     /** WhatsApp Cloud API (Meta) directly, without a relay. */
@@ -72,7 +78,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (devFixedCode) throw new Error('OTP_DEV_FIXED_CODE cannot be set in production');
     if (onlinePayments === 'demo') throw new Error('ONLINE_PAYMENTS=demo cannot be used in production');
     if (onlinePayments === 'razorpay' && !env.RAZORPAY_WEBHOOK_SECRET) throw new Error('RAZORPAY_WEBHOOK_SECRET is required in production');
-    if (!env.SMS_WEBHOOK_URL) throw new Error('SMS_WEBHOOK_URL is required in production so customers receive their OTP');
+    if (!env.SMS_WEBHOOK_URL && !env.TWOFACTOR_API_KEY && !(env.MSG91_AUTH_KEY && env.MSG91_TEMPLATE_ID)) {
+      throw new Error('An SMS provider is required in production so customers receive their OTP: set TWOFACTOR_API_KEY, or MSG91_AUTH_KEY and MSG91_TEMPLATE_ID, or SMS_WEBHOOK_URL');
+    }
   }
   const timezone = env.BUSINESS_TIMEZONE ?? 'Asia/Kolkata';
   try {
@@ -96,7 +104,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       exposeDevCode,
       devFixedCode,
     },
-    sms: { webhookUrl: env.SMS_WEBHOOK_URL || undefined, webhookToken: env.SMS_WEBHOOK_TOKEN || undefined },
+    sms: {
+      webhookUrl: env.SMS_WEBHOOK_URL || undefined, webhookToken: env.SMS_WEBHOOK_TOKEN || undefined,
+      twoFactor: env.TWOFACTOR_API_KEY ? {
+        apiKey: env.TWOFACTOR_API_KEY.trim(), template: env.TWOFACTOR_TEMPLATE?.trim() || undefined,
+        apiBase: (env.TWOFACTOR_API_BASE ?? 'https://2factor.in').replace(/\/+$/, ''),
+      } : undefined,
+      msg91: env.MSG91_AUTH_KEY && env.MSG91_TEMPLATE_ID ? {
+        authKey: env.MSG91_AUTH_KEY.trim(), templateId: env.MSG91_TEMPLATE_ID.trim(),
+        apiBase: (env.MSG91_API_BASE ?? 'https://control.msg91.com').replace(/\/+$/, ''),
+      } : undefined,
+    },
     whatsapp: {
       webhookUrl: env.WHATSAPP_WEBHOOK_URL || undefined, webhookToken: env.WHATSAPP_WEBHOOK_TOKEN || undefined,
       cloud: env.WHATSAPP_CLOUD_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID ? {

@@ -6,7 +6,7 @@ import { ApiError, Role, badRequest, conflict, forbidden, normalisePhone, unauth
 import { CONFIG, Config } from '../config';
 import { Db, Queryable, Tx } from '../db';
 import { Firebase } from '../firebase/firebase';
-import { postWebhook } from '../notify/notify';
+import { sendOtpSms } from '../notify/sms';
 
 export async function hashPassword(password: string): Promise<string> {
   // Argon2id with OWASP's minimum memory setting.
@@ -50,12 +50,10 @@ export class AuthService {
         `INSERT INTO otp_challenges(id, phone_e164, purpose, code_digest, expires_at) VALUES ($1,$2,'login',$3, now() + make_interval(secs => $4))`,
         [id, phone, this.digest(id, phone, code), otp.ttlSeconds]);
     });
-    if (this.config.sms.webhookUrl) {
-      const r = await postWebhook(this.config.sms.webhookUrl, this.config.sms.webhookToken, {
-        channel: 'sms', purpose: 'login_otp', to: phone, code,
-        message: `${code} is your RocksCart login code. It is valid for ${Math.round(otp.ttlSeconds / 60)} minutes. Do not share it with anyone.`,
-      });
+    const r = await sendOtpSms(this.config.sms, phone, code, Math.round(otp.ttlSeconds / 60));
+    if (r) {
       if (!r.ok) {
+        this.log.warn(`SMS send failed (${r.error}) for a login code`);
         await this.db.query(`UPDATE otp_challenges SET consumed_at=now() WHERE id=$1`, [id]);
         throw new ApiError(502, 'otp_send_failed', 'We could not send the code. Please try again.');
       }
