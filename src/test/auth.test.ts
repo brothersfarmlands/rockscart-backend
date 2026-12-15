@@ -145,3 +145,24 @@ test('server errors never leak internals', async () => {
   assert.ok(!JSON.stringify(r.body).includes('rockscart.'));
   assert.equal((await c.api.get('/v1/nope')).body.error.code, 'not_found');
 });
+
+test('a customer can delete their account; their details are erased and they are signed out', async () => {
+  const u = await c.customer('9000000077');
+  await c.address(u.token);
+  const open = await c.order(u.token, [{ variantId: await c.variant('tomato', '250 g'), quantity: 1 }], { paymentMethod: 'cod' });
+  assert.equal(open.status, 201, JSON.stringify(open.body));
+  assert.equal((await c.api.delete('/v1/me').set(bearer(u.token))).body.error.code, 'orders_in_progress');
+  assert.equal((await c.api.post(`/v1/orders/${open.body.id}/cancel`).set(bearer(u.token)).send({})).status, 200);
+  assert.equal((await c.api.delete('/v1/me').set(bearer(u.token))).status, 204);
+  assert.equal((await c.api.get('/v1/me').set(bearer(u.token))).status, 401);
+  const acc = (await c.owner.query(`SELECT phone_e164, display_name, active FROM accounts WHERE id=$1`, [u.id])).rows[0];
+  assert.deepEqual(acc, { phone_e164: null, display_name: 'Deleted customer', active: false });
+  const snap = (await c.owner.query(`SELECT address_snapshot FROM orders WHERE id=$1`, [open.body.id])).rows[0].address_snapshot;
+  assert.equal(snap.phone, undefined);
+  assert.equal(snap.recipientName, 'Deleted customer');
+  assert.equal((await c.owner.query(`SELECT count(*)::int AS n FROM addresses WHERE account_id=$1`, [u.id])).rows[0].n, 0);
+  // The same number can sign up again as a new, empty account.
+  await c.owner.query(`DELETE FROM otp_challenges WHERE phone_e164='+919000000077'`);
+  const again = await c.customer('9000000077');
+  assert.notEqual(again.id, u.id);
+});

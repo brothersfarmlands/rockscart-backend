@@ -54,6 +54,32 @@ export class CustomerController {
     return this.auth.profile(a.id);
   }
 
+  /**
+   * Deletes the customer's account (Play Store and App Store rule): the name, phone and email are erased, saved
+   * addresses, wishlist, cart, devices and sign-ins are removed, and past orders keep only what tax records need
+   * (amounts and items) with the delivery name and phone wiped. Refused while an order is still on its way.
+   */
+  @Delete() @Roles('customer') @HttpCode(204)
+  async deleteAccount(@CurrentActor() a: Actor) {
+    await this.db.tx(async (tx) => {
+      const open = await tx.one<{ n: number }>(
+        `SELECT count(*)::int AS n FROM orders WHERE customer_id=$1 AND status IN ('placed','packed','out_for_delivery')`, [a.id]);
+      if (open && open.n > 0) throw conflict('orders_in_progress', 'Please wait until your current order is delivered or cancelled, then delete your account.');
+      for (const [table, col] of [['addresses', 'account_id'], ['device_tokens', 'account_id'], ['wishlists', 'account_id'], ['carts', 'customer_id'],
+        ['saved_payment_methods', 'account_id'], ['customer_preferences', 'account_id']] as const) {
+        await tx.query(`DELETE FROM ${table} WHERE ${col}=$1`, [a.id]);
+      }
+      await tx.query(
+        `UPDATE orders SET address_snapshot = address_snapshot - 'recipientName' - 'phone' - 'house' - 'street' - 'landmark' - 'latitude' - 'longitude'
+                                             || '{"recipientName":"Deleted customer"}'::jsonb
+          WHERE customer_id=$1`, [a.id]);
+      await tx.query(`UPDATE auth_sessions SET revoked_at=now() WHERE account_id=$1 AND revoked_at IS NULL`, [a.id]);
+      await tx.query(
+        `UPDATE accounts SET phone_e164=NULL, email='deleted-' || id || '@deleted.invalid', display_name='Deleted customer',
+                password_hash=NULL, active=false, updated_at=now() WHERE id=$1`, [a.id]);
+    });
+  }
+
   // ----- notification and theme preferences -----
   @Get('preferences') @Roles('customer')
   async prefs(@CurrentActor() a: Actor) {
