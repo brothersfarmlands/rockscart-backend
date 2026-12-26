@@ -1,6 +1,7 @@
-# A private test copy of everything, with its own empty database and pretend payments.
+# A private test copy of the server and staff sites, with its own empty database and pretend payments.
 # It shares nothing with the live shop. Create it in Render as a Blueprint with this file as the blueprint path;
 # delete the Blueprint's services and database to remove it. Render deletes free databases after about 30 days.
+# It starts with six sample orders and is topped up each time it wakes.
 # Logins: info@brothersfarmlands.com (admin), packer@test.rockscart.com and rider1..3@test.rockscart.com.
 # All use the password that Render makes for TEST_STAFF_PASSWORD in the group "rockscart-test-login".
 databases:
@@ -50,21 +51,9 @@ services:
       - key: ONLINE_PAYMENTS
         value: demo
       - key: CORS_ORIGINS
-        value: https://rockscart-test-shop.onrender.com,https://rockscart-test-admin.onrender.com,https://rockscart-test-packer.onrender.com,https://rockscart-test-rider.onrender.com
+        value: https://rockscart-test-admin.onrender.com,https://rockscart-test-packer.onrender.com,https://rockscart-test-rider.onrender.com
       - key: PUBLIC_MEDIA_BASE_URL
         value: https://rockscart-test-api.onrender.com/media
-
-  - type: web
-    name: rockscart-test-shop
-    runtime: static
-    repo: https://github.com/brothersfarmlands/rockscart-app
-    branch: claude/project-thread-b0p9ui
-    buildCommand: git clone --depth 1 -b 3.50.3 https://github.com/flutter/flutter.git /tmp/flutter && /tmp/flutter/bin/flutter build web --release --base-href / --dart-define=API_URL=https://rockscart-test-api.onrender.com
-    staticPublishPath: build/web
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
 
   - type: web
     name: rockscart-test-admin
