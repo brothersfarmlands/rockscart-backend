@@ -43,10 +43,18 @@ export class CustomerController {
   @Patch()
   async update(@CurrentActor() a: Actor, @Body() body: unknown) {
     const b = parse(z.strictObject({ name: text(80).optional(), email: z.string().email().max(200).nullable().optional() }), body);
+    const email = b.email?.toLowerCase() ?? null;
     try {
-      await this.db.query(
-        `UPDATE accounts SET display_name = COALESCE($2, display_name), email = CASE WHEN $3 THEN $4 ELSE email END, updated_at = now() WHERE id=$1`,
-        [a.id, b.name ?? null, b.email !== undefined, b.email?.toLowerCase() ?? null]);
+      await this.db.tx(async (tx) => {
+        const now = (await tx.one<{ email: string | null; phone_e164: string | null }>(`SELECT email, phone_e164 FROM accounts WHERE id=$1 FOR UPDATE`, [a.id]))!;
+        const change = b.email !== undefined && email !== now.email;
+        // Without a mobile number the email is the only way in (Google sign-in), so changing it would lock the customer out.
+        if (change && !now.phone_e164) throw conflict('email_is_sign_in', 'You sign in with this email. Add your mobile number first, then you can change it.');
+        await tx.query(
+          `UPDATE accounts SET display_name = COALESCE($2, display_name), email = CASE WHEN $3 THEN $4 ELSE email END,
+                  email_verified = CASE WHEN $3 THEN false ELSE email_verified END, updated_at = now() WHERE id=$1`,
+          [a.id, b.name ?? null, change, email]);
+      });
     } catch (e) {
       if (isUniqueViolation(e)) throw conflict('email_taken', 'This email is already in use.');
       throw e;
@@ -62,6 +70,8 @@ export class CustomerController {
   @Delete() @Roles('customer') @HttpCode(204)
   async deleteAccount(@CurrentActor() a: Actor) {
     await this.db.tx(async (tx) => {
+      // Same lock as checkout, so an order cannot slip in while the account is being erased.
+      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`checkout:${a.id}`]);
       const open = await tx.one<{ n: number }>(
         `SELECT count(*)::int AS n FROM orders WHERE customer_id=$1 AND status IN ('placed','packed','out_for_delivery')`, [a.id]);
       if (open && open.n > 0) throw conflict('orders_in_progress', 'Please wait until your current order is delivered or cancelled, then delete your account.');

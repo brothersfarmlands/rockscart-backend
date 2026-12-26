@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
-import { Readable } from 'node:stream';
+import { Readable, Writable, pipeline } from 'node:stream';
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { Config } from '../config';
 
@@ -117,4 +117,9 @@ export function sniffVideo(b: Buffer): FileKind | null {
   // MP4: an 'ftyp' box at offset 4.
   if (b.toString('ascii', 4, 8) === 'ftyp') return { mime: 'video/mp4', ext: 'mp4' };
   return null;
+}
+
+/** Sends a stored file to the caller. A read that breaks half-way ends that one response instead of the whole server. */
+export function sendFile(stream: Readable, res: Writable) {
+  pipeline(stream, res, () => undefined);
 }

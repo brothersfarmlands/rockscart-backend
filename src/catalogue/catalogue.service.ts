@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { notFound, rupees } from '../common/http';
 import { CONFIG, Config } from '../config';
-import { Db } from '../db';
+import { Db, Queryable } from '../db';
 import { STORAGE, Storage } from '../storage/storage';
 
 export interface VariantDto { id: string; label: string; pricePaise: number; mrpPaise: number; maxQuantity: number }
@@ -147,10 +147,11 @@ export class CatalogueService {
         ORDER BY min_order_paise`)).rows;
   }
 
-  async policy() {
-    const p = await this.db.one<{ id: string; delivery_fee_paise: number; free_delivery_min_paise: number; add_items_window_minutes: number }>(
+  /** Pass the open transaction when there is one, so a checkout never waits for a second database connection. */
+  async policy(q: Queryable = this.db) {
+    const p = (await q.query<{ id: string; delivery_fee_paise: number; free_delivery_min_paise: number; add_items_window_minutes: number }>(
       `SELECT id, delivery_fee_paise, free_delivery_min_paise, add_items_window_minutes
-         FROM pricing_policies WHERE effective_from <= now() ORDER BY effective_from DESC LIMIT 1`);
+         FROM pricing_policies WHERE effective_from <= now() ORDER BY effective_from DESC LIMIT 1`)).rows[0];
     if (!p) throw new Error('No pricing policy is in effect; run the reference seed.');
     return p;
   }

@@ -106,3 +106,26 @@ test('A Google account can add its mobile number with the RocksCart SMS code', a
   // The code is used up and the number now belongs to Ravi.
   assert.equal((await c.api.put('/v1/me/phone').set(auth).send({ phone: '9811177788', code: sent.body.devCode })).status, 400);
 });
+
+test('typing someone else\'s email into a profile never lets them into that account', async () => {
+  const google = () => c.api.post('/v1/auth/firebase').send({ idToken: idToken({ uid: 'v1', email: 'victim@example.com', email_verified: true, name: 'Victim', firebase: { sign_in_provider: 'google.com' } }) });
+  const other = await c.customer('9811166601');
+  assert.equal((await c.api.patch('/v1/me').set(bearer(other.token)).send({ name: 'Other', email: 'victim@example.com' })).status, 200);
+  const g = await google();
+  assert.equal(g.status, 200, JSON.stringify(g.body));
+  assert.notEqual(g.body.profile.id, other.id);
+  assert.equal(g.body.profile.phone, null);
+  assert.equal((await c.api.get('/v1/me').set(bearer(other.token))).body.email, null);
+  assert.equal((await google()).body.profile.id, g.body.profile.id, 'the real owner keeps the same account');
+});
+
+test('a Google account without a mobile number cannot remove or change its only sign-in', async () => {
+  const g = await c.api.post('/v1/auth/firebase').send({ idToken: idToken({ uid: 'o1', email: 'only@example.com', email_verified: true, firebase: { sign_in_provider: 'google.com' } }) });
+  const auth = bearer(g.body.accessToken);
+  for (const email of [null, 'new@example.com']) {
+    const r = await c.api.patch('/v1/me').set(auth).send({ email });
+    assert.deepEqual([r.status, r.body.error.code], [409, 'email_is_sign_in']);
+  }
+  const same = await c.api.patch('/v1/me').set(auth).send({ name: 'Only Me', email: 'Only@Example.com' });
+  assert.deepEqual([same.status, same.body.name, same.body.email], [200, 'Only Me', 'only@example.com']);
+});

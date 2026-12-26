@@ -76,12 +76,18 @@ export class AuthService {
 
   /** Finds or creates the customer for a verified phone (SMS code) or verified Google email, and opens a session. */
   private async signInCustomer(tx: Tx, who: { phone?: string; email?: string; name?: string }, whatsappOptIn: boolean | undefined) {
+      if (!who.phone) {
+        // An email someone only typed into their profile proves nothing: Google's verified owner gets it, and never lands in that other account.
+        await tx.query(
+          `UPDATE accounts a SET email=NULL, updated_at=now() WHERE a.email=$1 AND NOT a.email_verified AND a.phone_e164 IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=a.id AND r.role_code <> 'customer')`, [who.email]);
+      }
       const acc = who.phone
         ? await tx.one<{ id: string; active: boolean }>(
           `INSERT INTO accounts(phone_e164, display_name) VALUES ($1,'')
            ON CONFLICT (phone_e164) DO UPDATE SET updated_at=now() RETURNING id, active`, [who.phone])
         : await tx.one<{ id: string; active: boolean }>(
-          `INSERT INTO accounts(email, display_name) VALUES ($1,$2)
+          `INSERT INTO accounts(email, display_name, email_verified) VALUES ($1,$2,true)
            ON CONFLICT (email) DO UPDATE SET updated_at=now() RETURNING id, active`, [who.email, who.name ?? '']);
       if (!acc!.active) return { error: 'blocked' as const };
       const staff = await tx.one(`SELECT 1 FROM account_roles WHERE account_id=$1 AND role_code <> 'customer'`, [acc!.id]);

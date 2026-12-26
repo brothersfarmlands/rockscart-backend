@@ -129,7 +129,7 @@ export class OrdersService {
            FROM addresses WHERE id=$1 AND account_id=$2`, [input.addressId, customerId]);
       if (!address) throw badRequest('address_invalid', 'Please choose a delivery address.');
       const needed = await lockAndCheckStock(tx, lines, true);
-      const p = await this.catalogue.policy();
+      const p = await this.catalogue.policy(tx);
       const subtotal = lines.reduce((s, l) => s + l.pricePaise * l.quantity, 0);
       const coupon = input.couponCode ? await this.resolveCoupon(tx, customerId, input.couponCode, subtotal, true) : undefined;
       const bill = computeBill(lines, { deliveryFeePaise: p.delivery_fee_paise, freeDeliveryMinPaise: p.free_delivery_min_paise }, coupon);
@@ -197,6 +197,8 @@ export class OrdersService {
       if (!o) throw notFound('Order not found.');
       if (o.status === 'cancelled') return;
       if (o.status === 'delivered') throw conflict('cannot_cancel', 'A delivered order cannot be cancelled.');
+      // The timeout only cancels orders that are still unpaid: the payment may have arrived a moment ago.
+      if (actor.view === 'system' && !(await this.awaitingPayment(tx, orderId))) return;
       if (actor.view === 'customer' && o.status === 'out_for_delivery') throw conflict('cannot_cancel', 'This order is already on its way. Please contact support.');
       const needed = await this.reservedFor(tx, orderId);
       await tx.query(`UPDATE orders SET status='cancelled', cancelled_at=now(), updated_at=now() WHERE id=$1`, [orderId]);
@@ -255,11 +257,21 @@ export class OrdersService {
     return { order: o, assignment: a };
   }
 
+  private async awaitingPayment(q: Queryable, orderId: string) {
+    return (await q.query(`SELECT 1 FROM payments WHERE order_id=$1 AND provider='razorpay' AND status='pending' LIMIT 1`, [orderId])).rows.length > 0;
+  }
+
+  /** An online order leaves the shop only after its money has arrived; the rider collects nothing for it. */
+  private async requirePaid(q: Queryable, orderId: string) {
+    if (await this.awaitingPayment(q, orderId)) throw conflict('payment_pending', 'The customer has not finished the online payment yet. The order can be packed once it is paid.');
+  }
+
   async markPacked(orderId: string, adminId: string) {
     await this.db.tx(async (tx) => {
       const { order } = await this.lockForStaff(tx, orderId, { id: adminId, view: 'admin' });
       if (order.status === 'packed') return;
       if (order.status !== 'placed') throw conflict('invalid_status', 'Only a newly placed order can be marked packed.');
+      await this.requirePaid(tx, orderId);
       await tx.query(`UPDATE orders SET status='packed', updated_at=now() WHERE id=$1`, [orderId]);
       await this.history(tx, orderId, 'placed', 'packed', adminId);
     });
@@ -271,6 +283,7 @@ export class OrdersService {
       if (order.status === 'out_for_delivery') return;
       if (!['placed', 'packed'].includes(order.status)) throw conflict('invalid_status', 'This order cannot go out for delivery.');
       if (!assignment) throw conflict('rider_required', 'Assign a rider before sending the order out.');
+      await this.requirePaid(tx, orderId);
       await tx.query(`UPDATE orders SET status='out_for_delivery', updated_at=now() WHERE id=$1`, [orderId]);
       await this.history(tx, orderId, order.status, 'out_for_delivery', actor.id);
       await notify(tx, {
