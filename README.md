@@ -92,7 +92,7 @@ Replace the code, then run `npm ci`, `npm run build` and `npm run migrate` once 
 TEST_DATABASE_ADMIN_URL=postgres://postgres:password@localhost:5432/postgres npm test
 ```
 
-61 tests run the real API against a real PostgreSQL, with the API connected through the restricted login. They cover sign-in limits, who can see what (customer / Super Admin / Rider), prices and coupons, the 30-minute window, stock under simultaneous orders, low-stock alerts, photo-only delivery, private photos and WhatsApp consent. They do not cover Docker, S3 storage, real SMS/WhatsApp/push providers, load, or the Flutter app.
+83 tests run the real API against a real PostgreSQL, with the API connected through the restricted login. They cover sign-in limits, who can see what (customer / Super Admin / Rider), prices and coupons, the 30-minute window, stock under simultaneous orders, low-stock alerts, photo-only delivery, private photos and WhatsApp consent. They do not cover Docker, S3 storage, real SMS/WhatsApp/push providers, load, or the Flutter app.
 
 ## Decisions to confirm with the business
 
@@ -115,6 +115,6 @@ src/staff       Super Admin and Rider endpoints
 src/notify      notification inbox + push/WhatsApp queue and sender
 src/storage     local-folder and S3 file storage
 src/cli         migrate, seed-catalogue, create-admin, worker
-src/test        the 61 API tests
+src/test        the 83 API tests
 docs/api.md     every endpoint, with the Flutter mapping
 ```

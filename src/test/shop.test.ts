@@ -331,3 +331,18 @@ test('a product switched off by the admin can no longer be ordered', async () =>
   assert.equal((await c.api.get('/v1/products/gone-item')).status, 404);
   assert.equal((await c.order(u.token, [{ variantId: v, quantity: 1 }])).body.error.code, 'items_unavailable');
 });
+
+test('more checkouts at once than database connections still all finish', async () => {
+  const v = (await c.api.get('/v1/products/potato')).body.variants[0].id;
+  const people = [];
+  for (let i = 0; i < 14; i++) { const p = await c.customer(`98222000${String(i).padStart(2, '0')}`); await c.address(p.token); people.push(p); }
+  const done = await Promise.all(people.map((p) => c.order(p.token, [{ variantId: v, quantity: 1 }])));
+  assert.deepEqual(done.map((r) => r.status), people.map(() => 201));
+});
+
+test('a dropped database connection does not stop the API', async () => {
+  await c.api.get('/v1/health');
+  await c.owner.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename='rc_api' AND datname=current_database()`);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal((await c.api.get('/v1/health')).status, 200);
+});

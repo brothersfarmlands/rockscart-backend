@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
+import { OrdersService } from '../orders/orders.service';
 import { razorpaySignature } from '../payments/razorpay';
 import { RazorpayService } from '../payments/razorpay';
 import { Ctx, bearer, setup } from './helpers';
@@ -116,4 +117,48 @@ test('items added to an order are pay-on-delivery while Razorpay is on', async (
     .send({ items: [{ variantId: v, quantity: 1 }], paymentMethod: 'upi' });
   assert.equal(r.status, 400);
   assert.equal(r.body.error.code, 'payment_method_unavailable');
+});
+
+const hook = (event: string, payment: string, order: string, id: string) => {
+  const body = JSON.stringify({ event, payload: { payment: { entity: { id: payment, order_id: order } } } });
+  return c.api.post('/v1/payments/razorpay/webhook').set('content-type', 'application/json')
+    .set('x-razorpay-signature', razorpaySignature(HOOK_SECRET, body)).set('x-razorpay-event-id', id).send(body);
+};
+
+test('an online order cannot be packed or sent out until it is paid', async () => {
+  const u = await c.customer('9811100006'); const admin = bearer(await c.admin());
+  const v = (await c.api.get('/v1/products/onion')).body.variants[0].id;
+  const o = await c.order(u.token, [{ variantId: v, quantity: 1 }], { paymentMethod: 'upi' });
+  const rider = (await c.api.post('/v1/admin/riders').set(admin).send({ name: 'Ravi', email: 'pay-rider@rockscart.test', password: 'rider-password-1' })).body;
+  await c.api.post(`/v1/admin/orders/${o.body.id}/assign`).set(admin).send({ riderId: rider.id });
+  for (const step of ['pack', 'dispatch']) {
+    const r = await c.api.post(`/v1/admin/orders/${o.body.id}/${step}`).set(admin);
+    assert.deepEqual([r.status, r.body.error.code], [409, 'payment_pending'], step);
+  }
+  const ck = await c.api.post(`/v1/payments/razorpay/orders/${o.body.id}`).set(bearer(u.token));
+  assert.equal((await hook('payment.captured', 'pay_6', ck.body.razorpayOrderId, 'evt_6')).status, 200);
+  assert.equal((await c.api.post(`/v1/admin/orders/${o.body.id}/pack`).set(admin)).status, 200);
+});
+
+test('a repeated payment event after a settled refund does not create a second refund', async () => {
+  const u = await c.customer('9811100007'); const admin = bearer(await c.admin());
+  const v = (await c.api.get('/v1/products/onion')).body.variants[0].id;
+  const o = await c.order(u.token, [{ variantId: v, quantity: 1 }], { paymentMethod: 'upi' });
+  const ck = await c.api.post(`/v1/payments/razorpay/orders/${o.body.id}`).set(bearer(u.token));
+  await hook('payment.captured', 'pay_7', ck.body.razorpayOrderId, 'evt_7a');
+  await c.api.post(`/v1/orders/${o.body.id}/cancel`).set(bearer(u.token));
+  const refunds = () => c.owner.query(`SELECT r.id, p.status FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE p.order_id=$1`, [o.body.id]).then((r) => r.rows);
+  assert.equal((await c.api.post(`/v1/admin/refunds/${(await refunds())[0].id}/settle`).set(admin)).status, 200);
+  assert.equal((await hook('order.paid', 'pay_7', ck.body.razorpayOrderId, 'evt_7b')).status, 200);
+  assert.deepEqual((await refunds()).map((r) => r.status), ['refunded']);
+});
+
+test('the payment timeout leaves an order alone when it was paid in the meantime', async () => {
+  const u = await c.customer('9811100008');
+  const v = (await c.api.get('/v1/products/onion')).body.variants[0].id;
+  const o = await c.order(u.token, [{ variantId: v, quantity: 1 }], { paymentMethod: 'upi' });
+  const ck = await c.api.post(`/v1/payments/razorpay/orders/${o.body.id}`).set(bearer(u.token));
+  await hook('payment.captured', 'pay_8', ck.body.razorpayOrderId, 'evt_8');
+  await c.app.get(OrdersService).cancel(o.body.id, { id: null, view: 'system' }, 'Online payment not completed');
+  assert.equal((await c.owner.query(`SELECT status FROM orders WHERE id=$1`, [o.body.id])).rows[0].status, 'placed');
 });

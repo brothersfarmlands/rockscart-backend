@@ -110,12 +110,15 @@ export class RazorpayService implements OnModuleInit, OnModuleDestroy {
   /** Applies a confirmed payment exactly once. A payment for an order that was cancelled meanwhile becomes a refund to settle. */
   private async markPaid(providerOrderId: string, providerPaymentId: string, eventKey: string, type: string) {
     await this.db.tx(async (tx) => {
+      // The order row first, as cancelling does, so a payment and a cancellation at the same moment see each other.
+      await tx.query(`SELECT 1 FROM orders WHERE id = (SELECT order_id FROM payments WHERE provider='razorpay' AND provider_order_id=$1 LIMIT 1) FOR UPDATE`, [providerOrderId]);
       const p = (await tx.query<{ id: string; order_id: string; status: string; amount_paise: number; order_status: string }>(
         `SELECT p.id, p.order_id, p.status, p.amount_paise::int AS amount_paise, o.status AS order_status
            FROM payments p JOIN orders o ON o.id=p.order_id WHERE p.provider='razorpay' AND p.provider_order_id=$1 FOR UPDATE OF p`, [providerOrderId])).rows[0];
       if (!p) return;
       await this.recordEvent(tx, providerOrderId, eventKey, type);
-      if (p.status === 'paid') return;
+      // Razorpay repeats its events; one that arrives after the refund was settled must not start a second refund.
+      if (['paid', 'refunded', 'partially_refunded'].includes(p.status)) return;
       await tx.query(`UPDATE payments SET status='paid', provider_payment_id=$2, updated_at=now() WHERE id=$1`, [p.id, providerPaymentId]);
       if (p.order_status === 'cancelled') {
         await tx.query(

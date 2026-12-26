@@ -68,7 +68,7 @@ Base URL: `https://<your-server>/v1`. JSON in, JSON out (`content-type: applicat
 
 | Call | Body / returns |
 |---|---|
-| `GET /me`, `PATCH /me` | Any signed-in account. Patch `{ name?, email? }` → profile |
+| `GET /me`, `PATCH /me` | Any signed-in account. Patch `{ name?, email? }` → profile. `409 email_is_sign_in` when the account has no mobile number yet: the email is its only sign-in |
 | `GET /me/preferences`, `PATCH /me/preferences` | `{ theme, orderUpdates, offers, newProducts, promotions, whatsappOptIn }` (all optional on patch) |
 | `GET /me/addresses` | `[Address]`, default first |
 | `POST /me/addresses`, `PUT /me/addresses/:id` | `{ label: Home\|Work\|Other, recipientName, phone, house, street, landmark?, city, state, pincode, latitude?, longitude?, isDefault? }` – the first address is always the default |

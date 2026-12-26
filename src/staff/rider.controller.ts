@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { Actor, CurrentActor, Roles, idParam, parse } from '../common/http';
 import { OrdersService } from '../orders/orders.service';
+import { sendFile } from '../storage/storage';
 
 /** The uploaded file as held in memory by the upload handler. */
 export interface Upload { buffer: Buffer; size: number }
@@ -46,6 +47,6 @@ export class RiderController {
   async photo(@CurrentActor() a: Actor, @Param('id') id: string, @Res() res: Response) {
     const p = await this.orders.deliveryPhoto(idParam(id), { id: a.id, view: 'rider' });
     res.set({ 'content-type': p.mimeType, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
-    p.stream.pipe(res);
+    sendFile(p.stream, res);
   }
 }

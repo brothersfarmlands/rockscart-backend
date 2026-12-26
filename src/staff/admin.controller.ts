@@ -11,7 +11,7 @@ import { Db, Queryable, isUniqueViolation } from '../db';
 import { idempotencyKey } from '../orders/orders.controller';
 import { OrdersService } from '../orders/orders.service';
 import { syncStockAlerts } from '../orders/stock';
-import { STORAGE, Storage, sniffImage, sniffVideo } from '../storage/storage';
+import { STORAGE, Storage, sendFile, sniffImage, sniffVideo } from '../storage/storage';
 import { PHOTO_UPLOAD, Upload, deliverBody } from './rider.controller';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -148,7 +148,7 @@ export class AdminController {
   async photo(@CurrentActor() a: Actor, @Param('id') id: string, @Res() res: Response) {
     const p = await this.orders.deliveryPhoto(idParam(id), { id: a.id, view: 'admin' });
     res.set({ 'content-type': p.mimeType, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
-    p.stream.pipe(res);
+    sendFile(p.stream, res);
   }
 
   // ----- riders, staff and customers -----

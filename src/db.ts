@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Pool, PoolClient, types, QueryResultRow } from 'pg';
 
 // bigint (paise, stock units) and numeric columns are returned as numbers; values stay far below 2^53.
@@ -14,7 +15,9 @@ export class Db implements Queryable {
     // Some poolers (Supabase, PgBouncer) refuse startup options: set DB_STARTUP_OPTIONS=off there; the release step
     // then stores search_path on the database logins instead (src/cli/release.ts).
     const options = process.env.DB_STARTUP_OPTIONS === 'off' ? undefined : '-c search_path=rockscart,public';
-    this.pool = new Pool({ connectionString: databaseUrl, max: Number(process.env.DB_POOL_MAX ?? 10), options });
+    this.pool = new Pool({ connectionString: databaseUrl, max: Number(process.env.DB_POOL_MAX ?? 10), options, connectionTimeoutMillis: 15_000 });
+    // The database or its pooler may drop a waiting connection. The pool replaces it; without this listener the whole API would stop.
+    this.pool.on('error', (e) => new Logger('Db').warn(`Idle database connection lost: ${e.message}`));
   }
   query<T extends QueryResultRow = any>(text: string, params?: unknown[]) {
     return this.pool.query<T>(text, params as any[]);
