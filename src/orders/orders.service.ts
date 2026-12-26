@@ -312,26 +312,53 @@ export class OrdersService {
 
   // ---------- staff: assign, status, deliver ----------
 
-  /** Choosing a rider starts the 10-minute timer. The packer may change the rider until the order leaves; the Super Admin always. */
+  /** Choosing a rider starts the 10-minute timer. The packer does it once the order is packed and until it leaves; the Super Admin always. */
   async assignRider(orderId: string, riderId: string, actor: { id: string; view: 'admin' | 'packer' }) {
     await this.db.tx(async (tx) => {
       const o = await tx.one<{ status: string; order_number: number }>(`SELECT status, order_number FROM orders WHERE id=$1 FOR UPDATE`, [orderId]);
       if (!o) throw notFound('Order not found.');
       if (!ACTIVE.includes(o.status)) throw conflict('order_closed', 'This order is already delivered or cancelled.');
       if (actor.view === 'packer' && o.status === 'out_for_delivery') throw conflict('already_out', 'This order is already out for delivery.');
+      if (actor.view === 'packer' && o.status === 'placed') throw conflict('not_packed', 'Mark the order packed first, then choose a rider.');
       await this.requirePaid(tx, orderId);
       const rider = await tx.one(
         `SELECT 1 FROM accounts a JOIN account_roles r ON r.account_id=a.id WHERE a.id=$1 AND a.active AND r.role_code='rider'`, [riderId]);
       if (!rider) throw badRequest('rider_invalid', 'Choose an active rider.');
       const current = await tx.one<{ rider_id: string }>(`SELECT rider_id FROM rider_assignments WHERE order_id=$1 AND ended_at IS NULL`, [orderId]);
       if (current?.rider_id === riderId) return;
-      await tx.query(`UPDATE rider_assignments SET ended_at=now() WHERE order_id=$1 AND ended_at IS NULL`, [orderId]);
+      await this.endAssignment(tx, orderId, o.order_number);
       const a = (await tx.query<{ id: string }>(`INSERT INTO rider_assignments(order_id, rider_id, assigned_by) VALUES ($1,$2,$3) RETURNING id`, [orderId, riderId, actor.id])).rows[0]!;
       await this.closeRiderAlert(tx, orderId, actor.id);
       await notify(tx, {
         recipientId: riderId, orderId, eventType: 'order_assigned', dedupeKey: `assignment:${a.id}`,
         title: `New delivery: #${num(o.order_number)}`, body: 'Please open it and accept within 10 minutes.', channels: ['push'],
       });
+    });
+  }
+
+  /**
+   * The packer takes the order back from its rider, even one who accepted, because the rider called to say no or
+   * is not picking up. The order then waits for a rider again; anyone can be chosen, this rider too.
+   */
+  async removeRider(orderId: string, actorId: string) {
+    await this.db.tx(async (tx) => {
+      const o = await tx.one<{ status: string; order_number: number }>(`SELECT status, order_number FROM orders WHERE id=$1 FOR UPDATE`, [orderId]);
+      if (!o) throw notFound('Order not found.');
+      if (!ACTIVE.includes(o.status)) throw conflict('order_closed', 'This order is already delivered or cancelled.');
+      if (o.status === 'out_for_delivery') throw conflict('already_out', 'This order is already out for delivery.');
+      await this.endAssignment(tx, orderId, o.order_number);
+      await this.closeRiderAlert(tx, orderId, actorId);
+    });
+  }
+
+  /** The order leaves the rider's list at once, and the rider is told. */
+  private async endAssignment(tx: Tx, orderId: string, orderNumber: number) {
+    const ended = (await tx.query<{ id: string; rider_id: string }>(
+      `UPDATE rider_assignments SET ended_at=now() WHERE order_id=$1 AND ended_at IS NULL RETURNING id, rider_id`, [orderId])).rows[0];
+    if (!ended) return;
+    await notify(tx, {
+      recipientId: ended.rider_id, orderId, eventType: 'order_unassigned', dedupeKey: `unassigned:${ended.id}`,
+      title: `Order #${num(orderNumber)} is no longer yours`, body: 'The shop has taken this delivery back.', channels: ['push'],
     });
   }
 

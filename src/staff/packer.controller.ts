@@ -53,6 +53,14 @@ export class PackerController {
     return this.one(a, id);
   }
 
+  @Post('orders/:id/remove-rider') @HttpCode(200)
+  async removeRider(@CurrentActor() a: Actor, @Param('id') id: string) {
+    const { rider } = (await this.one(a, id)) as { rider: { id: string } | null };
+    await this.orders.removeRider(idParam(id), a.id);
+    await writeAudit(this.db, a, 'order.remove_rider', 'order', id, { riderId: rider?.id ?? null });
+    return this.one(a, id);
+  }
+
   @Post('orders/:id/items/:itemId/unavailable') @HttpCode(200)
   async unavailable(@CurrentActor() a: Actor, @Param('id') id: string, @Param('itemId') itemId: string) {
     await this.one(a, id); // only orders a packer can see

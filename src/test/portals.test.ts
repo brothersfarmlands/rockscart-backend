@@ -61,12 +61,12 @@ test('packer packs and picks a rider; the rider accepts and only then sends it o
   const o = await placed('9400000002');
   const riders = await c.api.get('/v1/packer/riders').set(bearer(packer.token));
   assert.deepEqual(riders.body.map((r: any) => r.name), ['Ravi', 'Sunil']);
+  assert.equal((await p(`orders/${o.id}/assign`, { riderId: ravi.id })).body.error.code, 'not_packed', 'packing comes first');
+  assert.equal((await p(`orders/${o.id}/pack`)).body.status, 'packed');
   const chosen = await p(`orders/${o.id}/assign`, { riderId: ravi.id });
   assert.equal(chosen.body.rider.name, 'Ravi');
   assert.equal(new Date(chosen.body.rider.acceptBy).getTime() - new Date(chosen.body.rider.assignedAt).getTime(), 600_000);
   const r = (path: string, who = ravi) => c.api.post(`/v1/rider/orders/${o.id}/${path}`).set(bearer(who.token));
-  assert.equal((await r('start')).body.error.code, 'not_packed');
-  assert.equal((await p(`orders/${o.id}/pack`)).body.status, 'packed');
   assert.equal((await r('accept', sunil)).status, 404, 'another rider cannot take it');
   assert.equal((await r('start')).body.error.code, 'accept_first');
   const accepted = await r('accept');
@@ -75,6 +75,25 @@ test('packer packs and picks a rider; the rider accepts and only then sends it o
   assert.equal((await p(`orders/${o.id}/no-rider`)).body.error.code, 'already_accepted');
   assert.equal((await r('start')).body.status, 'out_for_delivery');
   assert.equal((await p(`orders/${o.id}/assign`, { riderId: sunil.id })).body.error.code, 'already_out');
+  assert.equal((await p(`orders/${o.id}/remove-rider`)).body.error.code, 'already_out');
+});
+
+test('the packer can take an order back from a rider who accepted, and choose anyone again', async () => {
+  const o = await placed('9400000010');
+  await p(`orders/${o.id}/pack`);
+  await p(`orders/${o.id}/assign`, { riderId: ravi.id });
+  const accept = () => c.api.post(`/v1/rider/orders/${o.id}/accept`).set(bearer(ravi.token));
+  assert.ok((await accept()).body.acceptedAt);
+  const removed = await p(`orders/${o.id}/remove-rider`);
+  assert.deepEqual([removed.status, removed.body.status, removed.body.rider], [200, 'packed', null]);
+  assert.equal((await c.api.get(`/v1/rider/orders/${o.id}`).set(bearer(ravi.token))).status, 404, 'gone from the rider at once');
+  assert.equal((await c.api.post(`/v1/rider/orders/${o.id}/start`).set(bearer(ravi.token))).status, 404);
+  const note = (await c.api.get('/v1/me/notifications').set(bearer(ravi.token))).body.items[0];
+  assert.equal(note.title, `Order #${o.number} is no longer yours`);
+  assert.equal((await p(`orders/${o.id}/remove-rider`)).status, 200, 'pressing twice does no harm');
+  const again = await p(`orders/${o.id}/assign`, { riderId: ravi.id });
+  assert.deepEqual([again.body.rider.name, again.body.rider.acceptedAt], ['Ravi', null], 'the same rider starts afresh');
+  assert.equal((await c.api.post(`/v1/packer/orders/${o.id}/remove-rider`).set(bearer(ravi.token))).status, 403);
 });
 
 test('no rider in 10 minutes: the admin is alerted once, and again only for the next rider', async () => {
@@ -84,6 +103,7 @@ test('no rider in 10 minutes: the admin is alerted once, and again only for the 
   const late = (id: string) => c.owner.query(`UPDATE order_alerts SET created_at = created_at - interval '10 minutes' WHERE order_id=$1`, [id])
     .then(() => c.owner.query(`UPDATE rider_assignments SET assigned_at = now() - interval '10 minutes' WHERE order_id=$1 AND ended_at IS NULL`, [id]));
   const o = await placed('9400000003');
+  await p(`orders/${o.id}/pack`);
   assert.equal((await p(`orders/${o.id}/no-rider`)).body.error.code, 'rider_required');
   await p(`orders/${o.id}/assign`, { riderId: ravi.id });
   assert.equal(await alerts.raiseOverdue(), 0);

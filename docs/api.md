@@ -76,7 +76,7 @@ Base URL: `https://<your-server>/v1`. JSON in, JSON out (`content-type: applicat
 | `DELETE /me/addresses/:id` | 204; another address becomes the default |
 | `GET /me/wishlist` | `[Product]` |
 | `PUT /me/wishlist/:productId`, `DELETE /me/wishlist/:productId` | 204 |
-| `GET /me/notifications?limit=&offset=` | Any account. `{ unread, items: [{ id, event, title, body, orderId, read, createdAt, sentOnWhatsapp }] }`. `event`: `order_placed`, `out_for_delivery`, `delivered`, `order_cancelled` (riders: `order_assigned`; Super Admin: `low_stock`). Open `orderId` for "View order details". |
+| `GET /me/notifications?limit=&offset=` | Any account. `{ unread, items: [{ id, event, title, body, orderId, read, createdAt, sentOnWhatsapp }] }`. `event`: `order_placed`, `out_for_delivery`, `delivered`, `order_cancelled` (riders: `order_assigned`, `order_unassigned`; Super Admin: `low_stock`). Open `orderId` for "View order details". |
 | `POST /me/notifications/read` | `{ ids? }` – omit `ids` to mark all read (204) |
 | `PUT /me/devices` | Any account. `{ token, platform: android\|ios }` – the phone's push token, after login (204) |
 | `POST /me/live` | 204. The open app and shop call it once a minute; it feeds "Customers live now" |
@@ -120,7 +120,8 @@ Neither portal receives any amount of money. Orders whose payment has not arrive
 | `GET /packer/orders?status=placed\|packed\|out_for_delivery\|delivered\|cancelled`, `GET /packer/orders/:id` | `{ id, number, status, placedAt, address (without phone), items, rider: { id, name, phone, assignedAt, acceptedAt, acceptBy } \| null, alerts }` |
 | `GET /packer/riders` | Active riders with `activeOrders` |
 | `POST /packer/orders/:id/pack` | `409 customer_adding` for up to 5 minutes while the customer is paying for added items |
-| `POST /packer/orders/:id/assign { riderId }` | Starts the rider's 10 minutes (`acceptBy`). Choosing another rider starts them again |
+| `POST /packer/orders/:id/assign { riderId }` | Only once the order is packed (`not_packed`). Starts the rider's 10 minutes (`acceptBy`) |
+| `POST /packer/orders/:id/remove-rider` | Takes the order back from its rider, even after accepting, until it is out for delivery (`already_out`). `rider` is `null` again and anyone can be chosen |
 | `POST /packer/orders/:id/items/:itemId/unavailable` | Alerts the Super Admin. Returns `{ message, sentOnWhatsapp, whatsappUrl }`; open `whatsappUrl` when it is not null |
 | `POST /packer/orders/:id/no-rider` | "No one is taking this order", after the 10 minutes (`409 too_early` before). Same answer |
 
