@@ -26,4 +26,4 @@ Alternatively set `WHATSAPP_WEBHOOK_URL` (and optionally `WHATSAPP_WEBHOOK_TOKEN
 
 ## Alerts to the Super Admin
 
-"Item not available" and "no rider yet" go to the number under Admin → Fees and charges → Alerts (setting `admin_alerts`). Until a provider above is connected, the packer's button opens WhatsApp with the message already written; without a number, alerts show only on the admin website.
+"Item not available" and "no rider yet" go to the number under Admin → Settings (setting `admin_alerts`). Until a provider above is connected, the packer's button opens WhatsApp with the message already written; without a number, alerts show only on the admin website.
