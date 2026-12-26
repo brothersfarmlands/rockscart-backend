@@ -33,18 +33,19 @@ Base URL: `https://<your-server>/v1`. JSON in, JSON out (`content-type: applicat
 |---|---|---|
 | `POST /auth/otp/request` | `{ phone }` | 10-digit Indian number or `+91…`. Returns `{ sent, expiresInSeconds, resendInSeconds }` (+ `devCode` in development only). One code per 30 s, 5 per hour per number. |
 | `POST /auth/otp/verify` | `{ phone, code, whatsappOptIn? }` | Creates the customer on first login. `whatsappOptIn` is the login-screen checkbox; `true` records consent. Returns `{ accessToken, refreshToken, expiresInSeconds, profile }`. 5 wrong tries lock that code. |
-| `POST /auth/staff/login` | `{ email, password }` | Super Admin and Rider only. 5 wrong passwords lock the account for 15 minutes. Same response shape. |
+| `POST /auth/staff/login` | `{ email, password, portal? }` | Super Admin, packer and rider. `portal` is `admin`, `packer` or `rider`: the website that is asking. `403 wrong_portal` (`details.portal` = where this login belongs) when it does not match. 5 wrong passwords lock the account for 15 minutes. Same response shape. |
 | `POST /auth/refresh` | `{ refreshToken }` | New token pair; the old refresh token stops working. |
 | `POST /auth/logout` | – | Ends this session immediately (204). |
 
-`profile` = `{ id, phone, email, name, roles }` where roles are `customer`, `super_admin`, `rider`. Staff phone numbers cannot sign in with an SMS code.
+`profile` = `{ id, phone, email, name, roles }` where roles are `customer`, `super_admin`, `packer`, `rider`. Staff phone numbers cannot sign in with an SMS code.
 
 ## 2. Public catalogue (no sign-in)
 
 | Call | Returns |
 |---|---|
 | `GET /health` | `{ status: "ok" }` |
-| `GET /config` | `{ currency, deliveryFeePaise, freeDeliveryMinPaise, addItemsWindowMinutes, maxQuantityPerItem, paymentMethods, popularSearches, support }` – load at app start; never hard-code these. |
+| `GET /config` | `{ currency, deliveryFeePaise, freeDeliveryMinPaise, addItemsWindowMinutes, maxQuantityPerItem, handlingFeePaise, extraCharges: [{ name, amountPaise }], deliveryTerms, paymentMethods, popularSearches, support }` – load at app start; never hard-code these. |
+| `GET /delivery-areas` | `[{ id, name, societies: [{ id, name }] }]` – the sectors and societies we deliver to. Anything else is "not in your area yet"; the pincode decides nothing |
 | `GET /categories` | `[{ slug, name, tagline, tone, image, banner, subcategories: [{ slug, name, productCount }] }]` |
 | `GET /products?category=&sub=&tag=&ids=&q=&limit=&offset=` | `{ total, items: [Product] }`. `q` is the bilingual search (English, Hindi name, keywords), ranked like the app. `ids` = comma list of ids or slugs. `tag` = `bestseller`, `fresh`, `recommended`… |
 | `GET /products/:idOrSlug` | `Product` + `varieties: { name, products }` ("More types of Tomato") + `related` ("You may also like") |
@@ -69,60 +70,80 @@ Base URL: `https://<your-server>/v1`. JSON in, JSON out (`content-type: applicat
 | Call | Body / returns |
 |---|---|
 | `GET /me`, `PATCH /me` | Any signed-in account. Patch `{ name?, email? }` → profile. `409 email_is_sign_in` when the account has no mobile number yet: the email is its only sign-in |
-| `GET /me/preferences`, `PATCH /me/preferences` | `{ theme, orderUpdates, offers, newProducts, promotions, whatsappOptIn }` (all optional on patch) |
+| `GET /me/preferences`, `PATCH /me/preferences` | `{ theme, orderUpdates, offers, newProducts, promotions, whatsappOptIn, societyId }` (all optional on patch). `societyId` is the area picked after sign-in |
 | `GET /me/addresses` | `[Address]`, default first |
-| `POST /me/addresses`, `PUT /me/addresses/:id` | `{ label: Home\|Work\|Other, recipientName, phone, house, street, landmark?, city, state, pincode, latitude?, longitude?, isDefault? }` – the first address is always the default |
+| `POST /me/addresses`, `PUT /me/addresses/:id` | `{ label: Home\|Work\|Other, recipientName, phone, house, societyId, landmark?, pincode?, latitude?, longitude?, isDefault? }` – `street`, `city` and `state` follow from the society and are returned with `society`, `sector` and `canDeliver`. `400 area_required`, `400 area_unavailable`. The first address is always the default |
 | `DELETE /me/addresses/:id` | 204; another address becomes the default |
 | `GET /me/wishlist` | `[Product]` |
 | `PUT /me/wishlist/:productId`, `DELETE /me/wishlist/:productId` | 204 |
 | `GET /me/notifications?limit=&offset=` | Any account. `{ unread, items: [{ id, event, title, body, orderId, read, createdAt, sentOnWhatsapp }] }`. `event`: `order_placed`, `out_for_delivery`, `delivered`, `order_cancelled` (riders: `order_assigned`; Super Admin: `low_stock`). Open `orderId` for "View order details". |
 | `POST /me/notifications/read` | `{ ids? }` – omit `ids` to mark all read (204) |
 | `PUT /me/devices` | Any account. `{ token, platform: android\|ios }` – the phone's push token, after login (204) |
+| `POST /me/live` | 204. The open app and shop call it once a minute; it feeds "Customers live now" |
 | `POST /me/devices/remove` | `{ token }` – on sign-out (204) |
 
 ## 4. Orders (`customer` role)
 
 | Call | Body | Notes |
 |---|---|---|
-| `POST /orders/quote` | `{ items: [{ variantId, quantity }], couponCode?, addToOrderId? }` | Bill preview for the cart: `{ subtotalPaise, mrpTotalPaise, productSavingsPaise, deliveryFeePaise, discountPaise, totalPaise, itemCount, couponCode }`. With `addToOrderId` the delivery fee is 0 and coupons are refused. Fails with the same errors checkout would. |
-| `POST /orders` + `Idempotency-Key` | `{ items, addressId, paymentMethod: cod, couponCode? }` | 201 → `Order`. Stock is reserved in the same step; if anything is short nothing is created. |
+| `POST /orders/quote` | `{ items: [{ variantId, quantity }], couponCode?, addToOrderId? }` | Bill preview for the cart: `{ subtotalPaise, mrpTotalPaise, productSavingsPaise, deliveryFeePaise, charges, discountPaise, totalPaise, itemCount, couponCode }`. With `addToOrderId` the delivery fee and other charges are 0 and coupons are refused. Fails with the same errors checkout would. |
+| `POST /orders` + `Idempotency-Key` | `{ items, addressId, paymentMethod: upi\|card, couponCode? }` | 201 → `Order`, to be paid through Razorpay (`docs/payments.md`). There is no Cash on Delivery. Needs a phone number and an email on the account (`phone_required`, `email_required`) and an address in a listed society. Stock is reserved in the same step; if anything is short nothing is created. |
 | `GET /orders?status=&limit=&offset=` | – | `[Order]`, newest first |
 | `GET /orders/:id` | – | `Order` (404 for anyone else's) |
-| `POST /orders/:id/additions` + `Idempotency-Key` | `{ items, paymentMethod }` | "Forgot to add something?" – only while `canAddItems` is true; no delivery fee, no coupon. 201 → updated `Order`. `409 add_items_closed` after the window. |
-| `POST /orders/:id/cancel` | – | Allowed while `placed` or `packed`. Stock and coupon are released. |
+| `POST /orders/:id/additions` + `Idempotency-Key` | `{ items, paymentMethod }` | "Forgot to add something?" – only while `canAddItems` is true; no delivery fee, no coupon. 201 → `Order` with `pendingAddition { id, amountPaise }`; the items join the order once paid. `409 add_items_closed` after the window. |
+| `POST /orders/:id/cancel` | – | Always 403: only the Super Admin cancels, customers contact support. |
 
 ```json
 // Order (customer view)
-{ "id": "…", "number": "RC10001", "status": "placed",            // placed | packed | out_for_delivery | delivered | cancelled
+{ "id": "…", "number": "101", "status": "placed",            // placed | packed | out_for_delivery | delivered | cancelled
   "placedAt": "…", "deliveredAt": null, "cancelledAt": null,
   "addItemsUntil": "…", "canAddItems": true,                      // drive the countdown from addItemsUntil
   "address": { "label": "Home", "recipientName": "…", "phone": "+91…", "house": "…", "street": "…", "city": "…", "state": "…", "pincode": "…" },
   "items": [{ "id": "…", "productId": "…", "productSlug": "tomato", "variantId": "…", "name": "Tomato (Hybrid)", "variantLabel": "1 kg",
               "unitPricePaise": 3800, "unitMrpPaise": 4800, "quantity": 1, "addedLater": false, "image": "…" }],
-  "bill": { "subtotalPaise": 3800, "deliveryFeePaise": 2500, "discountPaise": 0, "totalPaise": 6300, "couponCode": null },
-  "dueOnDeliveryPaise": 6300,
-  "payments": [{ "method": "cod", "status": "pending", "amountPaise": 6300, "forAddedItems": false }],
+  "bill": { "subtotalPaise": 3800, "deliveryFeePaise": 2500, "charges": [], "discountPaise": 0, "totalPaise": 6300, "couponCode": null },
+  "refund": null,                                                 // { paidPaise, deductions: [{ name, amountPaise }], amountPaise, status: pending | sent }
+  "pendingAddition": null,
+  "payments": [{ "method": "upi", "status": "paid", "amountPaise": 6300, "forAddedItems": false }],
   "timeline": [{ "status": "placed", "at": "…" }],
   "rider": null }                                                 // { name, phone } once out for delivery
 ```
 
-## 5. Rider (`rider` role) – phone browser
+## 5. Packer and rider portals – phone browser
+
+Neither portal receives any amount of money. Orders whose payment has not arrived do not exist for them.
+
+### Packer (`packer` role)
+
+| Call | Notes |
+|---|---|
+| `GET /packer/orders?status=placed\|packed\|out_for_delivery\|delivered\|cancelled`, `GET /packer/orders/:id` | `{ id, number, status, placedAt, address (without phone), items, rider: { id, name, phone, assignedAt, acceptedAt, acceptBy } \| null, alerts }` |
+| `GET /packer/riders` | Active riders with `activeOrders` |
+| `POST /packer/orders/:id/pack` | `409 customer_adding` for up to 5 minutes while the customer is paying for added items |
+| `POST /packer/orders/:id/assign { riderId }` | Starts the rider's 10 minutes (`acceptBy`). Choosing another rider starts them again |
+| `POST /packer/orders/:id/items/:itemId/unavailable` | Alerts the Super Admin. Returns `{ message, sentOnWhatsapp, whatsappUrl }`; open `whatsappUrl` when it is not null |
+| `POST /packer/orders/:id/no-rider` | "No one is taking this order", after the 10 minutes (`409 too_early` before). Same answer |
+
+The server also raises the "no rider" alert by itself when the 10 minutes are over.
+
+### Rider (`rider` role)
 
 | Call | Notes |
 |---|---|
 | `GET /rider/orders?status=active\|delivered` | Only orders currently assigned to this rider |
-| `GET /rider/orders/:id` | `{ id, number, status, placedAt, address, items, dueOnDeliveryPaise, totalPaise, hasDeliveryPhoto }` – no bill breakdown, coupons or customer account |
-| `POST /rider/orders/:id/start` | Marks it out for delivery; the customer is told in the app, by push and on WhatsApp (if agreed) |
-| `POST /rider/orders/:id/deliver` | `multipart/form-data`: `photo` (JPG/PNG/WebP up to 8 MB, checked by content) and optional `note`. Without a real photo the order stays undelivered. Records cash as collected and tells the customer. |
+| `GET /rider/orders/:id` | `{ id, number, status, placedAt, address, items, assignedAt, acceptedAt, acceptBy, hasDeliveryPhoto }` |
+| `POST /rider/orders/:id/accept` | Stops the 10-minute timer |
+| `POST /rider/orders/:id/start` | Marks it out for delivery, once packed and accepted (`not_packed`, `accept_first`). Only the rider can do this; the customer is told in the app, by push and on WhatsApp (if agreed) |
+| `POST /rider/orders/:id/deliver` | `multipart/form-data`: `photo` (JPG/PNG/WebP up to 8 MB, checked by content) and optional `note`. Without a real photo the order stays undelivered. Tells the customer. |
 | `GET /rider/orders/:id/delivery-photo` | The picture bytes, for the delivering rider only |
 
 In a web page use `<input type="file" accept="image/*" capture="environment">` to open the phone camera.
 
 ## 6. Super Admin (`super_admin` role)
 
-**Orders:** `GET /admin/summary` · `GET /admin/orders?status=` · `GET /admin/orders/:id` (customer view + `customer`, `riderId`, `hasDeliveryPhoto`) · `POST /admin/orders/:id/assign { riderId }` · `POST …/pack` · `POST …/dispatch` (needs a rider) · `POST …/deliver` (multipart `photo`, same rule as riders) · `POST …/cancel { note? }` · `GET …/delivery-photo` (picture bytes).
+**Orders:** `GET /admin/summary` · `GET /admin/orders?status=` · `GET /admin/orders/:id` (customer view + `customer`, `assignment`, `alerts`, `riderId`, `hasDeliveryPhoto`) · `POST /admin/orders/:id/assign { riderId }` · `POST …/pack` · `POST …/deliver` (multipart `photo`, same rule as riders) · `POST …/cancel { note?, deductions?: [{ name, amountPaise }] }` (refunds what was paid less the deductions, through Razorpay) · `GET …/delivery-photo` (picture bytes) · `GET /admin/order-alerts` (open ones) · `POST /admin/order-alerts/:id/resolve`.
 
-**People:** `GET /admin/staff` · `POST /admin/riders { name, email, phone?, password }` (password 10+ characters; can only create riders) · `PATCH /admin/accounts/:id { active?, password?, name? }` (blocking or a new password signs the account out everywhere) · `GET /admin/customers?q=`.
+**People:** `GET /admin/staff` · `POST /admin/riders { name, email, phone?, password }` · `POST /admin/packers` (same body; password 10+ characters) · `PATCH /admin/accounts/:id { active?, password?, name? }` (blocking or a new password signs the account out everywhere) · `GET /admin/customers?q=`.
 
 **Stock:** `GET /admin/inventory?low=true` → `{ productId, name, unit, onHand, reserved, available, lowStockLimit, isLowStock }` · `POST /admin/inventory/:productId/adjust { delta, reason }` + `Idempotency-Key` (positive = restock, negative = correction, in the product's unit) · `GET /admin/stock-alerts?open=true|false` · `POST /admin/stock-alerts/:id/acknowledge`. A low-stock alert also lands in `GET /me/notifications` for every Super Admin (`event: low_stock`).
 
@@ -135,9 +156,11 @@ In a web page use `<input type="file" accept="image/*" capture="environment">` t
   "variants": [{ "label": "1 pc", "stockUsage": 1, "pricePaise": 9900, "mrpPaise": 12000 }, { "label": "2 pcs", "stockUsage": 2, "pricePaise": 18900, "mrpPaise": 24000 }] }
 ```
 
-**Offers and terms:** `GET/POST /admin/coupons`, `PATCH /admin/coupons/:id` (`{ code, title, description, kind, value, minOrderPaise, maxDiscountPaise?, firstOrderOnly, perCustomerLimit?, totalLimit?, startsAt?, endsAt?, active }`) · `GET/POST /admin/banners`, `PATCH /admin/banners/:id` (`{ label, title, subtitle, cta, imageId, videoId?, categorySlug?, placement: home|deals|both, tone: brand|sun|leaf, sortOrder, active, startsAt?, endsAt? }`) · `GET /admin/pricing`, `POST /admin/pricing { deliveryFeePaise, freeDeliveryMinPaise, addItemsWindowMinutes }` – new terms apply to new orders only.
+**Offers and terms:** `GET/POST /admin/coupons`, `PATCH /admin/coupons/:id` (`{ code, title, description, kind, value, minOrderPaise, maxDiscountPaise?, firstOrderOnly, perCustomerLimit?, totalLimit?, startsAt?, endsAt?, active }`) · `GET/POST /admin/banners`, `PATCH /admin/banners/:id` (`{ label, title, subtitle, cta, imageId, videoId?, categorySlug?, placement: home|deals|both, tone: brand|sun|leaf, sortOrder, active, startsAt?, endsAt? }`) · `GET /admin/pricing`, `POST /admin/pricing { deliveryFeePaise, freeDeliveryMinPaise, addItemsWindowMinutes, handlingFeePaise?, extraCharges?: [{ name, amountPaise }] }` – new terms apply to new orders only.
 
-**Content and money:** `PUT /admin/settings/popular_searches { value: [..] }` · `PUT /admin/settings/support { value: { hours, phone, email } }` · `PUT /admin/pages/:slug { title, body, published }` · `GET /admin/refunds` · `POST /admin/refunds/:id/settle`.
+**Delivery areas:** `GET /admin/delivery-areas` (switched-off ones too) · `POST …/sectors { name }` · `PATCH …/sectors/:id { name?, sortOrder?, active? }` · `POST …/sectors/:id/societies { name }` · `PATCH …/societies/:id { name?, active? }`. `409 name_exists`.
+
+**Content and money:** `PUT /admin/settings/popular_searches { value: [..] }` · `PUT /admin/settings/support { value: { hours, phone, email } }` · `PUT /admin/pages/:slug { title, body, published }` · `PUT /admin/settings/admin_alerts { value: { whatsapp: "98…" | null } }` · `PUT /admin/settings/refund_deductions { value: [{ name, amountPaise }] }` · `PUT /admin/settings/delivery_terms { value: "…" }` · `GET /admin/refunds` · `POST /admin/refunds/:id/send` (again through Razorpay, when `canSend`) · `POST /admin/refunds/:id/settle` (paid outside Razorpay).
 
 ### Managing everything from the portal (added in v1.1)
 

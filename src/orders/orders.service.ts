@@ -1,22 +1,29 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { CatalogueService, MAX_QTY_PER_LINE } from '../catalogue/catalogue.service';
-import { ApiError, badRequest, conflict, forbidden, notFound } from '../common/http';
+import { badRequest, conflict, notFound, rupees } from '../common/http';
 import { CONFIG, Config } from '../config';
 import { Db, Queryable, Tx, isUniqueViolation } from '../db';
 import { notify } from '../notify/notify';
 import { STORAGE, Storage, sniffImage } from '../storage/storage';
-import { CouponRule, computeBill } from './pricing';
+import { Charge, CouponRule, computeBill, sumCharges } from './pricing';
 import { StockNeed, lockAndCheckStock, moveStock, syncStockAlerts } from './stock';
 
 export interface ItemInput { variantId: string; quantity: number }
 export type PaymentMethod = 'cod' | 'upi' | 'card';
-export type OrderView = 'customer' | 'admin' | 'rider';
+export type OrderView = 'customer' | 'admin' | 'rider' | 'packer';
+export type OrderStatus = 'placed' | 'packed' | 'out_for_delivery' | 'delivered' | 'cancelled';
 interface PricedLine extends StockNeed { label: string; pricePaise: number; mrpPaise: number }
 interface CouponRow extends CouponRule { id: string; code: string }
 
 const ACTIVE = ['placed', 'packed', 'out_for_delivery'];
-const num = (n: number) => `RC${n}`;
+const num = (n: number) => String(n);
+/** A chosen rider has this long to accept before the Super Admin is told. */
+export const RIDER_ACCEPT_MINUTES = 10;
+/** A customer paying for added items holds up packing for at most this long. */
+const ADDITION_GRACE_MINUTES = 5;
+/** Orders whose money arrived. Packers and riders never see any other order. */
+const PAID = `EXISTS (SELECT 1 FROM payments pp WHERE pp.order_id=o.id AND pp.addition_id IS NULL AND (pp.method='cod' OR pp.status IN ('paid','refunded','partially_refunded')))`;
 
 @Injectable()
 export class OrdersService {
@@ -66,15 +73,22 @@ export class OrdersService {
   }
 
   private checkMethod(method: PaymentMethod) {
-    if (!this.catalogue.paymentMethods().includes(method)) throw badRequest('payment_method_unavailable', 'This payment option is not available yet.');
+    if (method === 'cod' || !this.catalogue.paymentMethods().includes(method)) {
+      throw badRequest('payment_method_unavailable', method === 'cod' ? 'Cash on Delivery is no longer available. Please pay online.' : 'This payment option is not available yet.');
+    }
   }
 
   private async recordPayment(tx: Tx, p: { orderId: string; additionId: string | null; method: PaymentMethod; amount: number; key: string }) {
-    // Cash is collected at the door. Razorpay payments wait for a verified payment; "demo" marks them paid without a gateway (never in production).
-    const [provider, status] = p.method === 'cod' ? ['cod', 'pending'] : this.config.onlinePayments === 'razorpay' ? ['razorpay', 'pending'] : ['demo', 'paid'];
+    // Razorpay payments wait for a verified payment; "demo" marks them paid without a gateway (never in production).
+    const [provider, status] = this.payLater ? ['razorpay', 'pending'] : ['demo', 'paid'];
     await tx.query(
       `INSERT INTO payments(order_id, addition_id, method, provider, status, amount_paise, idempotency_key) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
       [p.orderId, p.additionId, p.method, provider, status, p.amount, p.key]);
+  }
+
+  /** True when the money arrives after the order is saved (Razorpay), false when "demo" pays at once. */
+  private get payLater() {
+    return this.config.onlinePayments === 'razorpay';
   }
 
   private async insertItems(tx: Tx, orderId: string, additionId: string | null, lines: PricedLine[]) {
@@ -95,14 +109,20 @@ export class OrdersService {
     return tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`checkout:${customerId}`]);
   }
 
-  // ---------- customer: quote, place, add items, cancel ----------
+  // ---------- customer: quote, place, add items ----------
+
+  private terms(p: { delivery_fee_paise: number; free_delivery_min_paise: number; handling_fee_paise: number; extra_charges: Charge[] }) {
+    return {
+      deliveryFeePaise: p.delivery_fee_paise, freeDeliveryMinPaise: p.free_delivery_min_paise,
+      charges: [{ name: 'Handling fee', amountPaise: p.handling_fee_paise }, ...p.extra_charges],
+    };
+  }
 
   /** Bill preview for the cart screen; writes nothing. */
   async quote(customerId: string, input: { items: ItemInput[]; couponCode?: string; addToOrderId?: string }) {
     const lines = await this.resolveLines(this.db, input.items);
     await lockAndCheckStock(this.db, lines, false);
-    const p = await this.catalogue.policy();
-    const policy = { deliveryFeePaise: p.delivery_fee_paise, freeDeliveryMinPaise: p.free_delivery_min_paise };
+    const policy = this.terms(await this.catalogue.policy());
     if (input.addToOrderId) {
       if (input.couponCode) throw badRequest('coupon_not_allowed', 'Coupons cannot be used on items added to an order.');
       const o = await this.db.one<{ ok: boolean }>(
@@ -123,20 +143,30 @@ export class OrdersService {
       // The same request sent twice (retry, double tap) returns the order already created.
       const existing = await tx.one<{ id: string }>(`SELECT id FROM orders WHERE customer_id=$1 AND idempotency_key=$2`, [customerId, idempotencyKey]);
       if (existing) return existing.id;
+      // Both contacts are needed on every order, whichever one the customer signed in with.
+      const contact = (await tx.one<{ phone_e164: string | null; email: string | null }>(`SELECT phone_e164, email FROM accounts WHERE id=$1`, [customerId]))!;
+      if (!contact.phone_e164) throw badRequest('phone_required', 'Please add your mobile number before ordering.');
+      if (!contact.email) throw badRequest('email_required', 'Please add your email before ordering.');
       const lines = await this.resolveLines(tx, input.items);
-      const address = await tx.one(
-        `SELECT label, recipient_name AS "recipientName", phone_e164 AS phone, house, street, landmark, city, state, pincode, latitude, longitude
-           FROM addresses WHERE id=$1 AND account_id=$2`, [input.addressId, customerId]);
-      if (!address) throw badRequest('address_invalid', 'Please choose a delivery address.');
+      const found = await tx.one(
+        `SELECT a.label, a.recipient_name AS "recipientName", a.phone_e164 AS phone, a.house, COALESCE(y.name || ', ' || s.name, a.street) AS street, a.landmark,
+                a.city, a.state, a.pincode, a.latitude, a.longitude, y.name AS society, s.name AS sector, (y.active AND s.active) AS served
+           FROM addresses a LEFT JOIN delivery_societies y ON y.id=a.society_id LEFT JOIN delivery_sectors s ON s.id=y.sector_id
+          WHERE a.id=$1 AND a.account_id=$2`, [input.addressId, customerId]);
+      if (!found) throw badRequest('address_invalid', 'Please choose a delivery address.');
+      const { served, ...address } = found;
+      if (served === null) throw badRequest('area_required', 'Please choose your sector and society for this address.');
+      if (!served) throw badRequest('area_unavailable', "We don't deliver in your area yet.");
       const needed = await lockAndCheckStock(tx, lines, true);
       const p = await this.catalogue.policy(tx);
       const subtotal = lines.reduce((s, l) => s + l.pricePaise * l.quantity, 0);
       const coupon = input.couponCode ? await this.resolveCoupon(tx, customerId, input.couponCode, subtotal, true) : undefined;
-      const bill = computeBill(lines, { deliveryFeePaise: p.delivery_fee_paise, freeDeliveryMinPaise: p.free_delivery_min_paise }, coupon);
+      const bill = computeBill(lines, this.terms(p), coupon);
       const order = (await tx.query<{ id: string; order_number: number }>(
-        `INSERT INTO orders(customer_id, address_snapshot, pricing_policy_id, add_items_until, subtotal_paise, delivery_fee_paise, discount_paise, total_paise, coupon_id, idempotency_key)
-         VALUES ($1,$2,$3, now() + make_interval(mins => $4), $5,$6,$7,$8,$9,$10) RETURNING id, order_number`,
-        [customerId, JSON.stringify(address), p.id, p.add_items_window_minutes, bill.subtotalPaise, bill.deliveryFeePaise, bill.discountPaise, bill.totalPaise, coupon?.id ?? null, idempotencyKey])).rows[0]!;
+        `INSERT INTO orders(customer_id, address_snapshot, pricing_policy_id, add_items_until, subtotal_paise, delivery_fee_paise, discount_paise, total_paise, coupon_id, idempotency_key, charges, charges_paise)
+         VALUES ($1,$2,$3, now() + make_interval(mins => $4), $5,$6,$7,$8,$9,$10,$11,$12) RETURNING id, order_number`,
+        [customerId, JSON.stringify(address), p.id, p.add_items_window_minutes, bill.subtotalPaise, bill.deliveryFeePaise, bill.discountPaise, bill.totalPaise, coupon?.id ?? null, idempotencyKey,
+          JSON.stringify(bill.charges), sumCharges(bill.charges)])).rows[0]!;
       await this.insertItems(tx, order.id, null, lines);
       await moveStock(tx, needed, { kind: 'reserve', orderId: order.id, actorId: customerId, scope: `order:${order.id}`, reason: 'Order placed' });
       if (coupon) {
@@ -147,7 +177,7 @@ export class OrdersService {
       await this.history(tx, order.id, null, 'placed', customerId);
       await notify(tx, {
         recipientId: customerId, orderId: order.id, eventType: 'order_placed', dedupeKey: `order:${order.id}:placed`,
-        title: `Order #${num(order.order_number)} placed`, body: 'Thank you! We are getting your order ready.',
+        title: `Order #${num(order.order_number)} placed`, body: this.payLater ? 'Finish the payment and we will get your order ready.' : 'Thank you! We are getting your order ready.',
       });
       await syncStockAlerts(tx, [...needed.keys()]);
       return order.id;
@@ -162,13 +192,12 @@ export class OrdersService {
     return this.getOne({ view: 'customer', orderId, actorId: customerId });
   }
 
-  /** "Forgot to add something?" – extra items on an order inside its time window, with no delivery fee. */
+  /**
+   * "Forgot to add something?" – extra items on an order inside its time window, with no delivery fee. They are
+   * paid online like the order itself: until the money arrives they hold stock but are not part of the order.
+   */
   async addItems(customerId: string, orderId: string, input: { items: ItemInput[]; paymentMethod: PaymentMethod }, idempotencyKey: string) {
     this.checkMethod(input.paymentMethod);
-    // Online payment for added items needs its own pending/confirm flow; until then they are paid at the door.
-    if (this.config.onlinePayments === 'razorpay' && input.paymentMethod !== 'cod') {
-      throw badRequest('payment_method_unavailable', 'Items added to an order are paid on delivery (cash or UPI to the rider).');
-    }
     await this.db.tx(async (tx) => {
       await this.lockCustomer(tx, customerId);
       const o = await tx.one<{ id: string; order_number: number; ok: boolean }>(
@@ -176,13 +205,15 @@ export class OrdersService {
       if (!o) throw notFound('Order not found.');
       if (await tx.one(`SELECT 1 FROM order_additions WHERE order_id=$1 AND idempotency_key=$2`, [orderId, idempotencyKey])) return;
       if (!o.ok) throw conflict('add_items_closed', 'The time to add items to this order has ended.');
+      if (await this.awaitingPayment(tx, orderId)) throw conflict('payment_pending', 'Please pay for this order first, then add more items.');
+      await this.dropPendingAdditions(tx, orderId, customerId); // a new attempt replaces one that was never paid
       const lines = await this.resolveLines(tx, input.items);
       const needed = await lockAndCheckStock(tx, lines, true);
       const subtotal = lines.reduce((s, l) => s + l.pricePaise * l.quantity, 0);
       const addition = (await tx.query<{ id: string }>(
-        `INSERT INTO order_additions(order_id, status, idempotency_key, subtotal_paise) VALUES ($1,'confirmed',$2,$3) RETURNING id`, [orderId, idempotencyKey, subtotal])).rows[0]!;
+        `INSERT INTO order_additions(order_id, status, idempotency_key, subtotal_paise) VALUES ($1,$4,$2,$3) RETURNING id`, [orderId, idempotencyKey, subtotal, this.payLater ? 'pending' : 'confirmed'])).rows[0]!;
       await this.insertItems(tx, orderId, addition.id, lines);
-      await tx.query(`UPDATE orders SET subtotal_paise = subtotal_paise + $2, total_paise = total_paise + $2, updated_at = now() WHERE id=$1`, [orderId, subtotal]);
+      if (!this.payLater) await tx.query(`UPDATE orders SET subtotal_paise = subtotal_paise + $2, total_paise = total_paise + $2, updated_at = now() WHERE id=$1`, [orderId, subtotal]);
       await moveStock(tx, needed, { kind: 'reserve', orderId, actorId: customerId, scope: `addition:${addition.id}`, reason: 'Items added to order' });
       await this.recordPayment(tx, { orderId, additionId: addition.id, method: input.paymentMethod, amount: subtotal, key: `addition:${addition.id}` });
       await syncStockAlerts(tx, [...needed.keys()]);
@@ -190,59 +221,130 @@ export class OrdersService {
     return this.getOne({ view: 'customer', orderId, actorId: customerId });
   }
 
-  async cancel(orderId: string, actor: { id: string | null; view: 'customer' | 'admin' | 'system' }, note?: string) {
+  /** The money for added items arrived: they join the order. False when they were dropped meanwhile, so the money goes back. */
+  async confirmAddition(tx: Tx, additionId: string): Promise<boolean> {
+    const a = await tx.one<{ order_id: string; subtotal_paise: number }>(
+      `UPDATE order_additions SET status='confirmed' WHERE id=$1 AND status='pending' RETURNING order_id, subtotal_paise`, [additionId]);
+    if (!a) return false;
+    await tx.query(`UPDATE orders SET subtotal_paise = subtotal_paise + $2, total_paise = total_paise + $2, updated_at = now() WHERE id=$1`, [a.order_id, a.subtotal_paise]);
+    return true;
+  }
+
+  /** Gives back the stock held for added items that were never paid. The order row must already be locked. */
+  private async dropPendingAdditions(tx: Tx, orderId: string, actorId: string | null) {
+    const rows = (await tx.query<{ id: string }>(`UPDATE order_additions SET status='failed' WHERE order_id=$1 AND status='pending' RETURNING id`, [orderId])).rows;
+    for (const a of rows) {
+      const needed = await this.sumStock(tx, `addition_id=$1`, a.id);
+      await moveStock(tx, needed, { kind: 'release', orderId, actorId, scope: `addition:${a.id}`, reason: 'Added items were not paid' });
+      await tx.query(`UPDATE payments SET status='failed', updated_at=now() WHERE addition_id=$1 AND status='pending'`, [a.id]);
+      await syncStockAlerts(tx, [...needed.keys()]);
+    }
+  }
+
+  /** Called by the payment timeout for added items that stayed unpaid. */
+  async expireAdditions(orderId: string) {
+    await this.db.tx(async (tx) => {
+      await tx.query(`SELECT 1 FROM orders WHERE id=$1 FOR UPDATE`, [orderId]);
+      await this.dropPendingAdditions(tx, orderId, null);
+    });
+  }
+
+  /**
+   * Only the Super Admin cancels orders ("system" is the timeout for checkouts that were never paid). Deductions, such as
+   * a travelling charge, are kept back from the refund; the rest becomes a pending refund for each payment.
+   */
+  async cancel(orderId: string, actor: { id: string; view: 'admin' } | { id: null; view: 'system' }, opts: { note?: string; deductions?: Charge[] } = {}) {
     await this.db.tx(async (tx) => {
       const o = await tx.one<{ id: string; status: string; customer_id: string; order_number: number }>(
-        `SELECT id, status, customer_id, order_number FROM orders WHERE id=$1 ${actor.view === 'customer' ? 'AND customer_id=$2' : actor.view === 'system' ? 'AND $2::uuid IS NULL' : 'AND $2::uuid IS NOT NULL'} FOR UPDATE`, [orderId, actor.id]);
+        `SELECT id, status, customer_id, order_number FROM orders WHERE id=$1 FOR UPDATE`, [orderId]);
       if (!o) throw notFound('Order not found.');
       if (o.status === 'cancelled') return;
       if (o.status === 'delivered') throw conflict('cannot_cancel', 'A delivered order cannot be cancelled.');
       // The timeout only cancels orders that are still unpaid: the payment may have arrived a moment ago.
       if (actor.view === 'system' && !(await this.awaitingPayment(tx, orderId))) return;
-      if (actor.view === 'customer' && o.status === 'out_for_delivery') throw conflict('cannot_cancel', 'This order is already on its way. Please contact support.');
+      await this.dropPendingAdditions(tx, orderId, actor.id);
+      const paid = (await tx.query<{ id: string; amount_paise: number }>(
+        `SELECT id, amount_paise FROM payments WHERE order_id=$1 AND status='paid' AND amount_paise > 0 ORDER BY amount_paise DESC, id`, [orderId])).rows;
+      const paidTotal = paid.reduce((sum, p) => sum + p.amount_paise, 0);
+      const deductions = (opts.deductions ?? []).filter((d) => d.amountPaise > 0);
+      let keep = sumCharges(deductions);
+      if (keep > paidTotal) throw badRequest('deduction_too_high', 'The deductions are more than the customer paid.', { paidPaise: paidTotal });
+      const refundTotal = paidTotal - keep;
       const needed = await this.reservedFor(tx, orderId);
-      await tx.query(`UPDATE orders SET status='cancelled', cancelled_at=now(), updated_at=now() WHERE id=$1`, [orderId]);
+      await tx.query(`UPDATE orders SET status='cancelled', cancelled_at=now(), refund_deductions=$2, updated_at=now() WHERE id=$1`, [orderId, JSON.stringify(deductions)]);
       await moveStock(tx, needed, { kind: 'release', orderId, actorId: actor.id, scope: `order:${orderId}`, reason: 'Order cancelled' });
-      await this.history(tx, orderId, o.status, 'cancelled', actor.id, note);
+      await this.history(tx, orderId, o.status, 'cancelled', actor.id, opts.note);
       await tx.query(`UPDATE coupon_redemptions SET state='released' WHERE order_id=$1`, [orderId]);
       await tx.query(`UPDATE rider_assignments SET ended_at=now() WHERE order_id=$1 AND ended_at IS NULL`, [orderId]);
-      // Money not yet collected is simply dropped; money already taken becomes a refund for the Super Admin to settle.
+      await tx.query(`UPDATE order_alerts SET resolved_at=now(), resolved_by=$2 WHERE order_id=$1 AND resolved_at IS NULL`, [orderId, actor.id]);
       await tx.query(`UPDATE payments SET status='failed', updated_at=now() WHERE order_id=$1 AND status='pending'`, [orderId]);
-      await tx.query(
-        `INSERT INTO refunds(payment_id, amount_paise, reason, status, idempotency_key)
-         SELECT id, amount_paise, 'Order cancelled', 'pending', 'cancel:' || id FROM payments WHERE order_id=$1 AND status='paid' AND amount_paise > 0`, [orderId]);
+      for (const p of paid) {
+        const held = Math.min(keep, p.amount_paise);
+        keep -= held;
+        if (p.amount_paise > held) {
+          await tx.query(`INSERT INTO refunds(payment_id, amount_paise, reason, status, idempotency_key) VALUES ($1,$2,'Order cancelled','pending',$3)`,
+            [p.id, p.amount_paise - held, `cancel:${p.id}`]);
+        }
+      }
+      const why = deductions.map((d) => `${d.name} ${rupees(d.amountPaise)}`).join(', ');
       await notify(tx, {
         recipientId: o.customer_id, orderId, eventType: 'order_cancelled', dedupeKey: `order:${orderId}:cancelled`,
-        title: `Order #${num(o.order_number)} cancelled`, body: 'Your order has been cancelled.', channels: ['push'],
+        title: `Order #${num(o.order_number)} cancelled`,
+        body: actor.view === 'system' ? 'The payment was not completed, so the order was closed.'
+          : paidTotal === 0 ? 'Your order has been cancelled.'
+          : `Your order has been cancelled. Refund: ${rupees(refundTotal)}${why ? ` (deducted: ${why})` : ''}.`,
+        channels: ['push'],
       });
       await syncStockAlerts(tx, [...needed.keys()]);
     });
   }
 
-  private async reservedFor(q: Queryable, orderId: string) {
+  /** Stock held by everything that is part of the order; added items count once they are paid. */
+  private reservedFor(q: Queryable, orderId: string) {
+    return this.sumStock(q, `order_id=$1 AND (addition_id IS NULL OR addition_id IN (SELECT id FROM order_additions WHERE status='confirmed'))`, orderId);
+  }
+
+  private async sumStock(q: Queryable, where: string, id: string) {
     const rows = (await q.query<{ product_id: string; amount: number }>(
-      `SELECT product_id, sum(stock_usage_per_item * quantity)::bigint AS amount FROM order_items WHERE order_id=$1 GROUP BY product_id`, [orderId])).rows;
+      `SELECT product_id, sum(stock_usage_per_item * quantity)::bigint AS amount FROM order_items WHERE ${where} GROUP BY product_id`, [id])).rows;
     return new Map(rows.map((r) => [r.product_id, r.amount]));
   }
 
   // ---------- staff: assign, status, deliver ----------
 
-  async assignRider(orderId: string, riderId: string, adminId: string) {
+  /** Choosing a rider starts the 10-minute timer. The packer may change the rider until the order leaves; the Super Admin always. */
+  async assignRider(orderId: string, riderId: string, actor: { id: string; view: 'admin' | 'packer' }) {
     await this.db.tx(async (tx) => {
       const o = await tx.one<{ status: string; order_number: number }>(`SELECT status, order_number FROM orders WHERE id=$1 FOR UPDATE`, [orderId]);
       if (!o) throw notFound('Order not found.');
       if (!ACTIVE.includes(o.status)) throw conflict('order_closed', 'This order is already delivered or cancelled.');
+      if (actor.view === 'packer' && o.status === 'out_for_delivery') throw conflict('already_out', 'This order is already out for delivery.');
+      await this.requirePaid(tx, orderId);
       const rider = await tx.one(
         `SELECT 1 FROM accounts a JOIN account_roles r ON r.account_id=a.id WHERE a.id=$1 AND a.active AND r.role_code='rider'`, [riderId]);
       if (!rider) throw badRequest('rider_invalid', 'Choose an active rider.');
       const current = await tx.one<{ rider_id: string }>(`SELECT rider_id FROM rider_assignments WHERE order_id=$1 AND ended_at IS NULL`, [orderId]);
       if (current?.rider_id === riderId) return;
       await tx.query(`UPDATE rider_assignments SET ended_at=now() WHERE order_id=$1 AND ended_at IS NULL`, [orderId]);
-      const a = (await tx.query<{ id: string }>(`INSERT INTO rider_assignments(order_id, rider_id, assigned_by) VALUES ($1,$2,$3) RETURNING id`, [orderId, riderId, adminId])).rows[0]!;
+      const a = (await tx.query<{ id: string }>(`INSERT INTO rider_assignments(order_id, rider_id, assigned_by) VALUES ($1,$2,$3) RETURNING id`, [orderId, riderId, actor.id])).rows[0]!;
+      await this.closeRiderAlert(tx, orderId, actor.id);
       await notify(tx, {
         recipientId: riderId, orderId, eventType: 'order_assigned', dedupeKey: `assignment:${a.id}`,
-        title: `New delivery: #${num(o.order_number)}`, body: 'An order has been assigned to you.', channels: ['push'],
+        title: `New delivery: #${num(o.order_number)}`, body: 'Please open it and accept within 10 minutes.', channels: ['push'],
       });
+    });
+  }
+
+  private closeRiderAlert(tx: Tx, orderId: string, actorId: string) {
+    return tx.query(`UPDATE order_alerts SET resolved_at=now(), resolved_by=$2 WHERE order_id=$1 AND kind='no_rider' AND resolved_at IS NULL`, [orderId, actorId]);
+  }
+
+  async accept(orderId: string, riderId: string) {
+    await this.db.tx(async (tx) => {
+      const { order, assignment } = await this.lockForStaff(tx, orderId, { id: riderId, view: 'rider' });
+      if (!ACTIVE.includes(order.status)) throw conflict('order_closed', 'This order is already delivered or cancelled.');
+      await tx.query(`UPDATE rider_assignments SET accepted_at=now() WHERE id=$1 AND accepted_at IS NULL`, [assignment!.id]);
+      await this.closeRiderAlert(tx, orderId, riderId);
     });
   }
 
@@ -250,46 +352,52 @@ export class OrdersService {
   private async lockForStaff(tx: Tx, orderId: string, actor: { id: string; view: 'admin' | 'rider' }) {
     const o = await tx.one<{ id: string; status: string; customer_id: string; order_number: number }>(
       `SELECT id, status, customer_id, order_number FROM orders WHERE id=$1 FOR UPDATE`, [orderId]);
-    const a = o ? await tx.one<{ id: string; rider_id: string; rider_name: string }>(
-      `SELECT ra.id, ra.rider_id, ac.display_name AS rider_name FROM rider_assignments ra JOIN accounts ac ON ac.id=ra.rider_id
+    const a = o ? await tx.one<{ id: string; rider_id: string; rider_name: string; accepted_at: string | null }>(
+      `SELECT ra.id, ra.rider_id, ra.accepted_at, ac.display_name AS rider_name FROM rider_assignments ra JOIN accounts ac ON ac.id=ra.rider_id
         WHERE ra.order_id=$1 AND ra.ended_at IS NULL`, [orderId]) : undefined;
     if (!o || (actor.view === 'rider' && a?.rider_id !== actor.id)) throw notFound('Order not found.');
     return { order: o, assignment: a };
   }
 
   private async awaitingPayment(q: Queryable, orderId: string) {
-    return (await q.query(`SELECT 1 FROM payments WHERE order_id=$1 AND provider='razorpay' AND status='pending' LIMIT 1`, [orderId])).rows.length > 0;
+    return (await q.query(`SELECT 1 FROM payments WHERE order_id=$1 AND addition_id IS NULL AND provider='razorpay' AND status='pending' LIMIT 1`, [orderId])).rows.length > 0;
   }
 
-  /** An online order leaves the shop only after its money has arrived; the rider collects nothing for it. */
+  /** An online order leaves the shop only after its money has arrived; nobody collects money at the door. */
   private async requirePaid(q: Queryable, orderId: string) {
     if (await this.awaitingPayment(q, orderId)) throw conflict('payment_pending', 'The customer has not finished the online payment yet. The order can be packed once it is paid.');
   }
 
-  async markPacked(orderId: string, adminId: string) {
+  async markPacked(orderId: string, actorId: string) {
     await this.db.tx(async (tx) => {
-      const { order } = await this.lockForStaff(tx, orderId, { id: adminId, view: 'admin' });
+      const { order } = await this.lockForStaff(tx, orderId, { id: actorId, view: 'admin' });
       if (order.status === 'packed') return;
       if (order.status !== 'placed') throw conflict('invalid_status', 'Only a newly placed order can be marked packed.');
       await this.requirePaid(tx, orderId);
+      const adding = await tx.one(
+        `SELECT 1 FROM order_additions WHERE order_id=$1 AND status='pending' AND requested_at > now() - make_interval(mins => $2)`, [orderId, ADDITION_GRACE_MINUTES]);
+      if (adding) throw conflict('customer_adding', 'The customer is paying for more items right now. Please try again in a few minutes.');
+      await this.dropPendingAdditions(tx, orderId, actorId);
       await tx.query(`UPDATE orders SET status='packed', updated_at=now() WHERE id=$1`, [orderId]);
-      await this.history(tx, orderId, 'placed', 'packed', adminId);
+      await this.history(tx, orderId, 'placed', 'packed', actorId);
     });
   }
 
-  async markOutForDelivery(orderId: string, actor: { id: string; view: 'admin' | 'rider' }) {
+  /** Only the rider holding the order sends it out, after accepting it and once it is packed. */
+  async markOutForDelivery(orderId: string, riderId: string) {
     await this.db.tx(async (tx) => {
-      const { order, assignment } = await this.lockForStaff(tx, orderId, actor);
+      const { order, assignment } = await this.lockForStaff(tx, orderId, { id: riderId, view: 'rider' });
       if (order.status === 'out_for_delivery') return;
-      if (!['placed', 'packed'].includes(order.status)) throw conflict('invalid_status', 'This order cannot go out for delivery.');
-      if (!assignment) throw conflict('rider_required', 'Assign a rider before sending the order out.');
+      if (order.status === 'placed') throw conflict('not_packed', 'This order is still being packed.');
+      if (order.status !== 'packed') throw conflict('invalid_status', 'This order cannot go out for delivery.');
+      if (!assignment!.accepted_at) throw conflict('accept_first', 'Please accept this order first.');
       await this.requirePaid(tx, orderId);
       await tx.query(`UPDATE orders SET status='out_for_delivery', updated_at=now() WHERE id=$1`, [orderId]);
-      await this.history(tx, orderId, order.status, 'out_for_delivery', actor.id);
+      await this.history(tx, orderId, order.status, 'out_for_delivery', riderId);
       await notify(tx, {
         recipientId: order.customer_id, orderId, eventType: 'out_for_delivery', dedupeKey: `order:${orderId}:out_for_delivery`,
         title: `Order #${num(order.order_number)} is out for delivery`,
-        body: `${assignment.rider_name || 'Your rider'} is on the way with your order.`, channels: ['push', 'whatsapp'],
+        body: `${assignment!.rider_name || 'Your rider'} is on the way with your order.`, channels: ['push', 'whatsapp'],
       });
     });
   }
@@ -344,6 +452,9 @@ export class OrdersService {
       params.push(f.actorId);
       where.push(`EXISTS (SELECT 1 FROM rider_assignments ra WHERE ra.order_id=o.id AND ra.rider_id=$${params.length} AND ra.ended_at IS NULL)`);
       where.push(f.status === 'delivered' ? `o.status = 'delivered'` : `o.status IN ('placed','packed','out_for_delivery')`);
+    } else if (f.view === 'packer') {
+      where.push(PAID);
+      params.push(f.status ?? 'placed'); where.push(`o.status = $${params.length}::order_status`);
     } else if (f.status) { params.push(f.status); where.push(`o.status = $${params.length}::order_status`); }
     return this.load(f.view, where, params, f.limit, f.offset);
   }
@@ -352,6 +463,7 @@ export class OrdersService {
     const where = ['o.id = $1'];
     const params: unknown[] = [f.orderId];
     if (f.view === 'customer') { params.push(f.actorId); where.push('o.customer_id = $2'); }
+    if (f.view === 'packer') where.push(PAID);
     if (f.view === 'rider') { params.push(f.actorId); where.push(`EXISTS (SELECT 1 FROM rider_assignments ra WHERE ra.order_id=o.id AND ra.rider_id=$2 AND ra.ended_at IS NULL)`); }
     const [order] = await this.load(f.view, where, params, 1, 0);
     if (!order) throw notFound('Order not found.');
@@ -361,17 +473,23 @@ export class OrdersService {
   private async load(view: OrderView, where: string[], params: unknown[], limit: number, offset: number) {
     const rows = (await this.db.query(
       `SELECT o.id, o.order_number, o.status, o.placed_at, o.add_items_until, o.delivered_at, o.cancelled_at, o.address_snapshot,
-              o.subtotal_paise, o.delivery_fee_paise, o.discount_paise, o.total_paise, cp.code AS coupon_code,
+              o.subtotal_paise, o.delivery_fee_paise, o.discount_paise, o.charges, o.refund_deductions, o.total_paise, cp.code AS coupon_code,
               can_add_items(o.placed_at, o.add_items_until, o.status, now()) AS can_add,
-              cu.id AS customer_id, cu.display_name AS customer_name, cu.phone_e164 AS customer_phone,
-              ra.rider_id, rd.display_name AS rider_name, rd.phone_e164 AS rider_phone,
+              cu.id AS customer_id, cu.display_name AS customer_name, cu.phone_e164 AS customer_phone, cu.email AS customer_email,
+              ra.rider_id, ra.assigned_at, ra.accepted_at, rd.display_name AS rider_name, rd.phone_e164 AS rider_phone,
+              (SELECT json_build_object('id', ad.id, 'amountPaise', ad.subtotal_paise) FROM order_additions ad WHERE ad.order_id=o.id AND ad.status='pending' LIMIT 1) AS pending_addition,
+              (SELECT json_agg(json_build_object('id', al.id, 'kind', al.kind, 'itemId', al.order_item_id, 'message', al.message, 'at', al.created_at) ORDER BY al.created_at)
+                 FROM order_alerts al WHERE al.order_id=o.id AND al.resolved_at IS NULL) AS alerts,
+              (SELECT json_build_object('amountPaise', sum(r.amount_paise)::bigint, 'pending', bool_or(r.status <> 'succeeded'))
+                 FROM refunds r JOIN payments rp ON rp.id=r.payment_id WHERE rp.order_id=o.id HAVING count(*) > 0) AS refund,
               EXISTS (SELECT 1 FROM delivery_proofs d WHERE d.order_id=o.id) AS has_photo,
               (SELECT json_agg(json_build_object('id', i.id, 'productId', i.product_id, 'productSlug', p.slug, 'variantId', i.variant_id,
                         'name', i.product_name, 'variantLabel', i.variant_label, 'unitPricePaise', i.unit_price_paise,
                         'unitMrpPaise', i.unit_mrp_paise, 'quantity', i.quantity, 'addedLater', i.addition_id IS NOT NULL,
                         'imageKey', (SELECT m.storage_key FROM product_images pi JOIN media_assets m ON m.id=pi.media_id
                                       WHERE pi.product_id=i.product_id ORDER BY pi.sort_order LIMIT 1)) ORDER BY i.addition_id NULLS FIRST, i.product_name)
-                 FROM order_items i JOIN products p ON p.id=i.product_id WHERE i.order_id=o.id) AS items,
+                 FROM order_items i JOIN products p ON p.id=i.product_id LEFT JOIN order_additions ia ON ia.id=i.addition_id
+                WHERE i.order_id=o.id AND (ia.id IS NULL OR ia.status='confirmed')) AS items,
               (SELECT json_agg(json_build_object('status', h.to_status, 'at', h.changed_at) ORDER BY h.changed_at) FROM order_status_history h WHERE h.order_id=o.id) AS timeline,
               (SELECT json_agg(json_build_object('method', pm.method, 'status', pm.status, 'amountPaise', pm.amount_paise, 'forAddedItems', pm.addition_id IS NOT NULL) ORDER BY pm.created_at)
                  FROM payments pm WHERE pm.order_id=o.id) AS payments
@@ -382,21 +500,35 @@ export class OrdersService {
       const payments: { method: string; status: string; amountPaise: number; forAddedItems: boolean }[] = o.payments ?? [];
       const dueOnDelivery = payments.filter((p) => p.method === 'cod' && p.status === 'pending').reduce((s, p) => s + p.amountPaise, 0);
       const items = (o.items ?? []).map(({ imageKey, ...i }: { imageKey: string | null }) => ({ ...i, image: this.catalogue.url(imageKey) }));
-      const base = {
-        id: o.id, number: num(o.order_number), status: o.status, placedAt: o.placed_at, deliveredAt: o.delivered_at, cancelledAt: o.cancelled_at,
-        address: o.address_snapshot, items, dueOnDeliveryPaise: dueOnDelivery,
-      };
-      // A rider gets only what the delivery needs: no bill breakdown, coupons, payment history or customer account.
-      if (view === 'rider') return { ...base, totalPaise: o.total_paise, hasDeliveryPhoto: o.has_photo };
+      const rider = o.rider_id ? {
+        id: o.rider_id, name: o.rider_name, phone: o.rider_phone, assignedAt: o.assigned_at, acceptedAt: o.accepted_at,
+        acceptBy: new Date(new Date(o.assigned_at).getTime() + RIDER_ACCEPT_MINUTES * 60_000).toISOString(),
+      } : null;
+      const common = { id: o.id, number: num(o.order_number), status: o.status, placedAt: o.placed_at, deliveredAt: o.delivered_at, cancelledAt: o.cancelled_at };
+      if (view === 'rider' || view === 'packer') {
+        // Packers and riders get only what their work needs, built field by field so that no amount of money can slip in.
+        const { recipientName, house, street, landmark, city, state, pincode, phone } = o.address_snapshot;
+        const staff = {
+          ...common, address: { recipientName, house, street, landmark, city, state, pincode, ...(view === 'rider' ? { phone } : {}) },
+          items: items.map((i: { id: string; name: string; variantLabel: string; quantity: number; addedLater: boolean; image: string | null }) =>
+            ({ id: i.id, name: i.name, variantLabel: i.variantLabel, quantity: i.quantity, addedLater: i.addedLater, image: i.image })),
+        };
+        if (view === 'rider') return { ...staff, assignedAt: rider?.assignedAt, acceptedAt: rider?.acceptedAt, acceptBy: rider?.acceptBy, hasDeliveryPhoto: o.has_photo };
+        return { ...staff, rider, alerts: o.alerts ?? [] };
+      }
+      const base = { ...common, address: o.address_snapshot, items, dueOnDeliveryPaise: dueOnDelivery };
+      const refundPaise = o.refund?.amountPaise ?? 0;
       const full = {
         ...base, addItemsUntil: o.add_items_until, canAddItems: o.can_add,
-        bill: { subtotalPaise: o.subtotal_paise, deliveryFeePaise: o.delivery_fee_paise, discountPaise: o.discount_paise, totalPaise: o.total_paise, couponCode: o.coupon_code },
-        payments, timeline: o.timeline ?? [],
+        bill: { subtotalPaise: o.subtotal_paise, deliveryFeePaise: o.delivery_fee_paise, charges: o.charges, discountPaise: o.discount_paise, totalPaise: o.total_paise, couponCode: o.coupon_code },
+        payments, timeline: o.timeline ?? [], pendingAddition: o.pending_addition,
+        refund: o.refund || o.refund_deductions.length ? {
+          paidPaise: refundPaise + sumCharges(o.refund_deductions), deductions: o.refund_deductions, amountPaise: refundPaise, status: o.refund?.pending ? 'pending' : 'sent',
+        } : null,
         rider: o.rider_id && (view === 'admin' || ['out_for_delivery', 'delivered'].includes(o.status)) ? { name: o.rider_name, phone: o.rider_phone } : null,
       };
       if (view === 'customer') return full;
-      return { ...full, customer: { id: o.customer_id, name: o.customer_name, phone: o.customer_phone }, riderId: o.rider_id, hasDeliveryPhoto: o.has_photo };
+      return { ...full, customer: { id: o.customer_id, name: o.customer_name, phone: o.customer_phone, email: o.customer_email }, assignment: rider, alerts: o.alerts ?? [], riderId: o.rider_id, hasDeliveryPhoto: o.has_photo };
     });
   }
 }
-export { ApiError, forbidden };

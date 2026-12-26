@@ -252,7 +252,7 @@ test('a customer page shows their addresses and orders', async () => {
   const view = (await get(`customers/${u.id}`)).body;
   assert.equal(view.phone, '+919300000006');
   assert.equal(view.whatsappOptIn, true);
-  assert.equal(view.addresses[0].city, 'Jaipur');
+  assert.equal(view.addresses[0].city, 'Faridabad');
   assert.deepEqual(view.recentOrders.map((x: any) => [x.id, x.status, x.totalPaise]), [[o.body.id, 'placed', 6300]]);
   const staffId = (await get('staff')).body[0].id;
   assert.equal((await get(`customers/${staffId}`)).status, 404, 'staff accounts are not customers');
@@ -286,7 +286,7 @@ test('the sales report adds up orders by day, product and category, leaving canc
   const b = await c.order(u.token, [{ variantId: apple, quantity: 2 }]);                                    // 4000 + 2500 delivery
   const x = await c.order(u.token, [{ variantId: rice, quantity: 1 }]);                                     // cancelled below
   for (const o of [a, b, x]) assert.equal(o.status, 201, JSON.stringify(o.body));
-  assert.equal((await c.api.post(`/v1/orders/${x.body.id}/cancel`).set(bearer(u.token)).send({})).status, 200);
+  assert.equal((await c.api.post(`/v1/admin/orders/${x.body.id}/cancel`).set(bearer(await c.admin())).send({})).status, 200);
 
   const r = (await get('reports/sales')).body;
   assert.equal(r.timezone, 'Asia/Kolkata');

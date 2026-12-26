@@ -15,16 +15,19 @@ import { OrdersService } from './orders/orders.service';
 import { AdminManageController } from './staff/admin-manage.controller';
 import { AdminController } from './staff/admin.controller';
 import { RazorpayController, RazorpayService } from './payments/razorpay';
+import { OrderAlertsService } from './staff/alerts';
+import { AreasController } from './staff/areas.controller';
+import { PackerController } from './staff/packer.controller';
 import { RiderController } from './staff/rider.controller';
 import { STORAGE, createStorage } from './storage/storage';
 
 @Module({
-  controllers: [AuthController, CatalogueController, CustomerController, OrdersController, AdminController, AdminManageController, RiderController, RazorpayController],
+  controllers: [AuthController, CatalogueController, CustomerController, OrdersController, AdminController, AdminManageController, RiderController, PackerController, AreasController, RazorpayController],
   providers: [
     { provide: CONFIG, useFactory: () => loadConfig() },
     { provide: Db, useFactory: (c: Config) => new Db(c.databaseUrl), inject: [CONFIG] },
     { provide: STORAGE, useFactory: (c: Config) => createStorage(c), inject: [CONFIG] },
-    AuthService, CatalogueService, OrdersService, OutboxWorker, RazorpayService, Firebase,
+    AuthService, CatalogueService, OrdersService, OutboxWorker, RazorpayService, OrderAlertsService, Firebase,
     // Every route needs a signed-in account unless it is explicitly marked @Public().
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ErrorFilter },

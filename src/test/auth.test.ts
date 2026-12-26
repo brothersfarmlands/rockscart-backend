@@ -149,10 +149,10 @@ test('server errors never leak internals', async () => {
 test('a customer can delete their account; their details are erased and they are signed out', async () => {
   const u = await c.customer('9000000077');
   await c.address(u.token);
-  const open = await c.order(u.token, [{ variantId: await c.variant('tomato', '250 g'), quantity: 1 }], { paymentMethod: 'cod' });
+  const open = await c.order(u.token, [{ variantId: await c.variant('tomato', '250 g'), quantity: 1 }], { paymentMethod: 'upi' });
   assert.equal(open.status, 201, JSON.stringify(open.body));
   assert.equal((await c.api.delete('/v1/me').set(bearer(u.token))).body.error.code, 'orders_in_progress');
-  assert.equal((await c.api.post(`/v1/orders/${open.body.id}/cancel`).set(bearer(u.token)).send({})).status, 200);
+  assert.equal((await c.api.post(`/v1/admin/orders/${open.body.id}/cancel`).set(bearer(await c.admin())).send({})).status, 200);
   assert.equal((await c.api.delete('/v1/me').set(bearer(u.token))).status, 204);
   assert.equal((await c.api.get('/v1/me').set(bearer(u.token))).status, 401);
   const acc = (await c.owner.query(`SELECT phone_e164, display_name, active FROM accounts WHERE id=$1`, [u.id])).rows[0];

@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { CONFIG, Config } from '../config';
 import { Db } from '../db';
 
-export type Role = 'customer' | 'super_admin' | 'rider';
+export type Role = 'customer' | 'super_admin' | 'rider' | 'packer';
 export interface Actor { id: string; sessionId: string; roles: Role[] }
 
 /** Error with a stable machine code the Flutter app can switch on. */

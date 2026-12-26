@@ -31,6 +31,9 @@ export interface Ctx {
   customer(phone: string, whatsappOptIn?: boolean): Promise<{ token: string; refreshToken: string; id: string }>;
   admin(): Promise<string>;
   variant(slug: string, label: string): Promise<string>;
+  /** Signs a packer or rider in; returns the account id and token. */
+  staff(role: 'packer' | 'rider', name: string): Promise<{ id: string; token: string }>;
+  society(name?: string): Promise<string>;
   address(token: string): Promise<string>;
   order(token: string, items: { variantId: string; quantity: number }[], extra?: Record<string, unknown>): Promise<request.Response>;
 }
@@ -61,7 +64,7 @@ export async function setup(env: Record<string, string> = {}): Promise<Ctx> {
 
   Object.assign(process.env, {
     NODE_ENV: 'test', DATABASE_URL: apiUrl, JWT_SECRET: 'j'.repeat(40), OTP_SECRET: 'o'.repeat(40), OTP_EXPOSE_DEV_CODE: 'true',
-    STORAGE_DIR: storageDir, PUBLIC_MEDIA_BASE_URL: 'http://media.test/media', ONLINE_PAYMENTS: 'disabled',
+    STORAGE_DIR: storageDir, PUBLIC_MEDIA_BASE_URL: 'http://media.test/media', ONLINE_PAYMENTS: 'demo',
     WHATSAPP_WEBHOOK_URL: `${hookUrl}/whatsapp`, PUSH_WEBHOOK_URL: `${hookUrl}/push`, ...env,
   });
   const app = await createApp();
@@ -88,6 +91,8 @@ export async function setup(env: Record<string, string> = {}): Promise<Ctx> {
       if (r.status !== 200) throw new Error(`otp request failed: ${r.status} ${JSON.stringify(r.body)}`);
       const v = await api.post('/v1/auth/otp/verify').send({ phone, code: r.body.devCode, ...(whatsappOptIn === undefined ? {} : { whatsappOptIn }) });
       if (v.status !== 200) throw new Error(`otp verify failed: ${v.status} ${JSON.stringify(v.body)}`);
+      // Ordering needs both contacts; tests about that rule clear the email again.
+      if (!v.body.profile.email) await api.patch('/v1/me').set('authorization', `Bearer ${v.body.accessToken}`).send({ email: `${phone.replace(/\D/g, '')}@customer.test` });
       return { token: v.body.accessToken, refreshToken: v.body.refreshToken, id: v.body.profile.id };
     },
     async admin() {
@@ -106,9 +111,20 @@ export async function setup(env: Record<string, string> = {}): Promise<Ctx> {
       if (!v) throw new Error(`no variant ${slug} ${label}`);
       return v.id;
     },
+    async staff(role, name) {
+      const email = `${name.toLowerCase()}@rockscart.test`; const password = `${role}-password-1`;
+      const r = await api.post(`/v1/admin/${role}s`).set('authorization', `Bearer ${await ctx.admin()}`).send({ name, email, password });
+      if (r.status !== 201) throw new Error(`staff failed: ${JSON.stringify(r.body)}`);
+      const login = await api.post('/v1/auth/staff/login').send({ email, password, portal: role });
+      return { id: r.body.id, token: login.body.accessToken };
+    },
+    async society(name = 'RPS Savana') {
+      const r = await api.get('/v1/delivery-areas');
+      return r.body.flatMap((s: any) => s.societies).find((y: any) => y.name === name).id;
+    },
     async address(token) {
       const r = await api.post('/v1/me/addresses').set('authorization', `Bearer ${token}`).send({
-        label: 'Home', recipientName: 'Asha Verma', phone: '9812345678', house: 'Flat 12', street: 'MG Road', city: 'Jaipur', state: 'Rajasthan', pincode: '302001',
+        label: 'Home', recipientName: 'Asha Verma', phone: '9812345678', house: 'Flat 12', societyId: await ctx.society(),
       });
       if (r.status !== 201) throw new Error(`address failed: ${JSON.stringify(r.body)}`);
       return r.body.id;
@@ -117,7 +133,7 @@ export async function setup(env: Record<string, string> = {}): Promise<Ctx> {
       const addresses = await api.get('/v1/me/addresses').set('authorization', `Bearer ${token}`);
       const addressId = addresses.body[0]?.id ?? (await ctx.address(token));
       return api.post('/v1/orders').set('authorization', `Bearer ${token}`).set('idempotency-key', randomBytes(8).toString('hex'))
-        .send({ items, addressId, paymentMethod: 'cod', ...extra });
+        .send({ items, addressId, paymentMethod: 'upi', ...extra });
     },
   };
   return ctx;

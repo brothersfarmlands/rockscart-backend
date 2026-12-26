@@ -71,12 +71,12 @@ export interface NewNotification {
 }
 
 /** Writes the in-app notification and queues phone push / WhatsApp jobs inside the caller's transaction. */
-export async function notify(q: Queryable, n: NewNotification): Promise<void> {
+export async function notify(q: Queryable, n: NewNotification): Promise<string | null> {
   const row = (await q.query<{ id: string }>(
     `INSERT INTO notifications(recipient_id, order_id, stock_alert_id, event_type, title, body, dedupe_key)
      VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (recipient_id, dedupe_key) DO NOTHING RETURNING id`,
     [n.recipientId, n.orderId ?? null, n.stockAlertId ?? null, n.eventType, n.title, n.body, n.dedupeKey])).rows[0];
-  if (!row) return;
+  if (!row) return null;
   await q.query(`INSERT INTO notification_outbox(notification_id, channel, state, sent_at, template_key) VALUES ($1,'in_app','sent',now(),$2)`, [row.id, n.eventType]);
   const prefs = (await q.query<{ order_updates: boolean; whatsapp_opt_in: boolean }>(
     `SELECT order_updates, whatsapp_opt_in FROM customer_preferences WHERE account_id=$1`, [n.recipientId])).rows[0];
@@ -87,6 +87,27 @@ export async function notify(q: Queryable, n: NewNotification): Promise<void> {
   if (n.channels?.includes('whatsapp') && prefs?.whatsapp_opt_in) {
     await q.query(`INSERT INTO notification_outbox(notification_id, channel, template_key) VALUES ($1,'whatsapp',$2)`, [row.id, n.eventType]);
   }
+  return row.id;
+}
+
+/** Tells every Super Admin inside the portal, and the shop's WhatsApp alert number when one is saved under Settings. */
+export async function notifyAdmins(q: Queryable, n: Omit<NewNotification, 'recipientId' | 'channels'>): Promise<void> {
+  const admins = (await q.query<{ id: string }>(
+    `SELECT a.id FROM accounts a JOIN account_roles r ON r.account_id = a.id WHERE r.role_code = 'super_admin' AND a.active ORDER BY a.created_at`)).rows;
+  const ids: string[] = [];
+  for (const admin of admins) {
+    const id = await notify(q, { ...n, recipientId: admin.id, channels: ['push'] });
+    if (id) ids.push(id);
+  }
+  const phone = await adminWhatsApp(q);
+  if (phone && ids[0]) {
+    await q.query(`INSERT INTO notification_outbox(notification_id, channel, template_key, to_phone) VALUES ($1,'whatsapp',$2,$3)`, [ids[0], n.eventType, phone]);
+  }
+}
+
+export async function adminWhatsApp(q: Queryable): Promise<string | null> {
+  const r = (await q.query<{ value: { whatsapp?: string | null } }>(`SELECT value FROM app_settings WHERE key='admin_alerts'`)).rows[0];
+  return r?.value.whatsapp || null;
 }
 
 const MAX_ATTEMPTS = 5;
@@ -120,16 +141,16 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
 
   /** Sends due push / WhatsApp jobs. Safe to run from several processes: rows are claimed with SKIP LOCKED. */
   async processBatch(limit = 20): Promise<number> {
-    const jobs = (await this.db.query<{ id: string; notification_id: string; channel: 'push' | 'whatsapp'; attempts: number }>(
+    const jobs = (await this.db.query<{ id: string; notification_id: string; channel: 'push' | 'whatsapp'; attempts: number; to_phone: string | null }>(
       `UPDATE notification_outbox SET state='processing', locked_until=now()+interval '2 minutes', attempts=attempts+1
         WHERE id IN (
           SELECT id FROM notification_outbox
            WHERE channel <> 'in_app' AND attempts < $2
              AND ((state IN ('pending','failed') AND next_attempt_at <= now()) OR (state='processing' AND locked_until < now()))
            ORDER BY next_attempt_at LIMIT $1 FOR UPDATE SKIP LOCKED)
-        RETURNING id, notification_id, channel, attempts`, [limit, MAX_ATTEMPTS])).rows;
+        RETURNING id, notification_id, channel, attempts, to_phone`, [limit, MAX_ATTEMPTS])).rows;
     for (const job of jobs) {
-      const out = await this.send(job.notification_id, job.channel).catch(() => ({ state: 'failed' as const, error: 'worker_error' }));
+      const out = await this.send(job.notification_id, job.channel, job.to_phone).catch(() => ({ state: 'failed' as const, error: 'worker_error' }));
       if (out.state === 'failed') {
         await this.db.query(
           `UPDATE notification_outbox SET state='failed', locked_until=NULL, last_error_code=$2,
@@ -144,7 +165,7 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
     return jobs.length;
   }
 
-  private async send(notificationId: string, channel: 'push' | 'whatsapp'):
+  private async send(notificationId: string, channel: 'push' | 'whatsapp', toPhone: string | null):
     Promise<{ state: 'sent'; id?: string } | { state: 'suppressed' | 'failed'; error: string }> {
     const n = await this.db.one<{
       recipient_id: string; event_type: string; title: string; body: string; order_id: string | null;
@@ -156,18 +177,19 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
          LEFT JOIN orders o ON o.id=n.order_id LEFT JOIN customer_preferences p ON p.account_id=a.id
         WHERE n.id=$1`, [notificationId]);
     if (!n || !n.active) return { state: 'suppressed', error: 'account_inactive' };
-    const data = { event: n.event_type, orderId: n.order_id, orderNumber: n.order_number ? `RC${n.order_number}` : null };
+    const data = { event: n.event_type, orderId: n.order_id, orderNumber: n.order_number ? String(n.order_number) : null };
     if (channel === 'whatsapp') {
       // Consent is checked again at send time, so switching WhatsApp off stops messages already queued.
-      if (!n.whatsapp_opt_in) return { state: 'suppressed', error: 'consent_withdrawn' };
-      if (!n.phone_e164) return { state: 'suppressed', error: 'no_phone' };
+      if (!toPhone && !n.whatsapp_opt_in) return { state: 'suppressed', error: 'consent_withdrawn' };
+      const phone = toPhone ?? n.phone_e164;
+      if (!phone) return { state: 'suppressed', error: 'no_phone' };
       const cfg = this.config.whatsapp;
       if (cfg.cloud) {
-        const r = await sendWhatsAppCloud(cfg.cloud, n.phone_e164, n.title, n.body);
+        const r = await sendWhatsAppCloud(cfg.cloud, phone, n.title, n.body);
         return r.ok ? { state: 'sent', id: r.id } : { state: 'failed', error: r.error ?? 'failed' };
       }
       if (!cfg.webhookUrl) return { state: 'suppressed', error: 'provider_not_configured' };
-      const r = await postWebhook(cfg.webhookUrl, cfg.webhookToken, { channel: 'whatsapp', to: n.phone_e164, template: n.event_type, title: n.title, body: n.body, data });
+      const r = await postWebhook(cfg.webhookUrl, cfg.webhookToken, { channel: 'whatsapp', to: phone, template: n.event_type, title: n.title, body: n.body, data });
       return r.ok ? { state: 'sent', id: r.id } : { state: 'failed', error: r.error ?? 'failed' };
     }
     if (n.order_updates === false) return { state: 'suppressed', error: 'preference_off' };
