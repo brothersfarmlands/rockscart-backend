@@ -26,6 +26,8 @@ const password = z.string().min(10).max(200);
 const riderBody = z.strictObject({ name: text(80), email: z.string().email().max(200), phone: phoneSchema.optional(), password });
 const charges = z.array(z.strictObject({ name: text(40), amountPaise: paise })).max(10);
 const accountPatch = z.strictObject({ active: z.boolean().optional(), password: password.optional(), name: text(80).optional() });
+/** The first picture of product p, as its storage key. */
+const PRODUCT_IMAGE = `(SELECT m.storage_key FROM product_images pi JOIN media_assets m ON m.id=pi.media_id WHERE pi.product_id=p.id ORDER BY pi.sort_order LIMIT 1) AS image`;
 const variantBody = z.strictObject({ label: text(60), stockUsage: z.number().int().min(1), pricePaise: paise, mrpPaise: paise, sortOrder: z.number().int().optional() });
 const productBody = z.strictObject({
   slug, name: text(120), localName: z.string().trim().max(120).default(''), categorySlug: slug, subcategorySlug: slug,
@@ -240,15 +242,18 @@ export class AdminController {
   }
 
   // ----- stock -----
+  /** The product's first picture as a full address, or null. */
+  private readonly withImage = <T extends { image?: string | null }>(p: T) => ({ ...p, image: this.catalogue.url(p.image) });
+
   @Get('inventory')
   async inventory(@Query() query: unknown) {
     const f = parse(z.strictObject({ low: z.enum(['true', 'false']).optional(), ...page }), query);
     return (await this.db.query(
       `SELECT p.id AS "productId", p.slug, p.name, p.active, l.stock_unit AS unit, l.on_hand AS "onHand", l.reserved, l.available,
-              l.low_stock_limit AS "lowStockLimit", l.is_low_stock AS "isLowStock"
+              l.low_stock_limit AS "lowStockLimit", l.is_low_stock AS "isLowStock", ${PRODUCT_IMAGE}
          FROM inventory_levels l JOIN products p ON p.id=l.product_id
         WHERE ($1::boolean IS NULL OR l.is_low_stock = $1) ORDER BY l.is_low_stock DESC, p.name LIMIT $2 OFFSET $3`,
-      [f.low === undefined ? null : f.low === 'true', f.limit, f.offset])).rows;
+      [f.low === undefined ? null : f.low === 'true', f.limit, f.offset])).rows.map(this.withImage);
   }
 
   /** Restock (positive) or correction (negative), in the product's stock unit: grams, millilitres or pieces. */
@@ -279,10 +284,10 @@ export class AdminController {
     const f = parse(z.strictObject({ open: z.enum(['true', 'false']).default('true'), ...page }), query);
     return (await this.db.query(
       `SELECT al.id, al.product_id AS "productId", p.name, p.stock_unit AS unit, al.available_at_trigger AS "availableAtTrigger",
-              al.threshold_at_trigger AS "limitAtTrigger", al.triggered_at AS "triggeredAt", al.acknowledged_at AS "acknowledgedAt", al.resolved_at AS "resolvedAt"
+              al.threshold_at_trigger AS "limitAtTrigger", al.triggered_at AS "triggeredAt", al.acknowledged_at AS "acknowledgedAt", al.resolved_at AS "resolvedAt", ${PRODUCT_IMAGE}
          FROM low_stock_alerts al JOIN products p ON p.id=al.product_id
         WHERE ($1 AND al.resolved_at IS NULL) OR (NOT $1 AND al.resolved_at IS NOT NULL) ORDER BY al.triggered_at DESC LIMIT $2 OFFSET $3`,
-      [f.open === 'true', f.limit, f.offset])).rows;
+      [f.open === 'true', f.limit, f.offset])).rows.map(this.withImage);
   }
 
   @Post('stock-alerts/:id/acknowledge') @HttpCode(204)
@@ -312,12 +317,12 @@ export class AdminController {
     const f = parse(z.strictObject({ q: z.string().trim().max(60).optional(), ...page }), query);
     return (await this.db.query(
       `SELECT p.id, p.slug, p.name, p.local_name AS "localName", p.active, c.slug AS category, s.slug AS subcategory, p.stock_unit AS "stockUnit",
-              p.low_stock_limit AS "lowStockLimit", p.sort_order AS "sortOrder", l.available, l.is_low_stock AS "isLowStock",
+              p.low_stock_limit AS "lowStockLimit", p.sort_order AS "sortOrder", l.available, l.is_low_stock AS "isLowStock", ${PRODUCT_IMAGE},
               (SELECT json_agg(json_build_object('id', v.id, 'label', v.label, 'stockUsage', v.stock_usage, 'pricePaise', v.price_paise,
                        'mrpPaise', v.mrp_paise, 'active', v.active) ORDER BY v.sort_order, v.price_paise) FROM product_variants v WHERE v.product_id=p.id) AS variants
          FROM products p JOIN categories c ON c.id=p.category_id JOIN subcategories s ON s.id=p.subcategory_id LEFT JOIN inventory_levels l ON l.product_id=p.id
         WHERE ($1::text IS NULL OR p.name ILIKE '%' || $1 || '%' OR p.local_name ILIKE '%' || $1 || '%')
-        ORDER BY c.sort_order, p.sort_order, p.name LIMIT $2 OFFSET $3`, [f.q?.replace(/[%_\\]/g, '') || null, f.limit, f.offset])).rows;
+        ORDER BY c.sort_order, p.sort_order, p.name LIMIT $2 OFFSET $3`, [f.q?.replace(/[%_\\]/g, '') || null, f.limit, f.offset])).rows.map(this.withImage);
   }
 
   @Post('products')

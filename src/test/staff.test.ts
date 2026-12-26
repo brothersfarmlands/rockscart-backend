@@ -49,6 +49,13 @@ const deliver = (orderId: string, token: string, file: Buffer | null = PNG) => {
   return file ? req.attach('photo', file, { filename: 'photo.png', contentType: 'image/png' }) : req;
 };
 
+test('the admin lists show each product with its first picture', async () => {
+  for (const path of ['inventory', 'products']) {
+    const rows = (await c.api.get(`/v1/admin/${path}?limit=200`).set(bearer(admin))).body;
+    assert.ok(rows.some((p: any) => /^https?:.*\.(webp|png|jpe?g)$/.test(p.image)), path);
+  }
+});
+
 test('riders and customers cannot assign riders, and only to real active riders', async () => {
   const o = await placed('9200000001');
   assert.equal((await assign(o.id, rider1.id, rider1.token)).status, 403);
