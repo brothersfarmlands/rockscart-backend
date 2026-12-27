@@ -28,6 +28,8 @@ const charges = z.array(z.strictObject({ name: text(40), amountPaise: paise })).
 const accountPatch = z.strictObject({ active: z.boolean().optional(), password: password.optional(), name: text(80).optional() });
 /** The first picture of product p, as its storage key. */
 const PRODUCT_IMAGE = `(SELECT m.storage_key FROM product_images pi JOIN media_assets m ON m.id=pi.media_id WHERE pi.product_id=p.id ORDER BY pi.sort_order LIMIT 1) AS image`;
+/** When today and this month began in the shop's time zone, $1. */
+const SINCE = `(SELECT date_trunc('day', now() AT TIME ZONE $1) AT TIME ZONE $1 AS today, date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1 AS month)`;
 const variantBody = z.strictObject({ label: text(60), stockUsage: z.number().int().min(1), pricePaise: paise, mrpPaise: paise, sortOrder: z.number().int().optional() });
 const productBody = z.strictObject({
   slug, name: text(120), localName: z.string().trim().max(120).default(''), categorySlug: slug, subcategorySlug: slug,
@@ -170,13 +172,41 @@ export class AdminController {
   }
 
   // ----- riders, packers, staff and customers -----
+  /** One staff member with the orders they finished: packed by a packer, delivered by a rider. $1 is the time zone. */
+  private readonly STAFF = `
+    SELECT a.id, a.display_name AS name, a.email, a.phone_e164 AS phone, a.active, a.created_at AS "joinedAt",
+           (SELECT array_agg(r.role_code ORDER BY r.role_code) FROM account_roles r WHERE r.account_id=a.id) AS roles,
+           (SELECT count(*)::int FROM rider_assignments ra JOIN orders o ON o.id=ra.order_id
+             WHERE ra.rider_id=a.id AND ra.ended_at IS NULL AND o.status IN ('placed','packed','out_for_delivery')) AS "activeOrders",
+           p.packed, d.delivered
+      FROM accounts a
+      CROSS JOIN LATERAL (SELECT json_build_object('today', count(*) FILTER (WHERE h.changed_at >= t.today), 'month', count(*) FILTER (WHERE h.changed_at >= t.month),
+                                 'total', count(*), 'reachedCustomer', count(*) FILTER (WHERE o.status='delivered')) AS packed
+                            FROM order_status_history h JOIN orders o ON o.id=h.order_id, ${SINCE} t WHERE h.changed_by=a.id AND h.to_status='packed') p
+      CROSS JOIN LATERAL (SELECT json_build_object('today', count(*) FILTER (WHERE dp.delivered_at >= t.today), 'month', count(*) FILTER (WHERE dp.delivered_at >= t.month),
+                                 'total', count(*)) AS delivered
+                            FROM delivery_proofs dp, ${SINCE} t WHERE dp.rider_id=a.id) d
+     WHERE EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=a.id AND r.role_code IN ('super_admin','rider','packer'))`;
+
   @Get('staff')
   async staff() {
-    return (await this.db.query(
-      `SELECT a.id, a.display_name AS name, a.email, a.phone_e164 AS phone, a.active, array_agg(r.role_code ORDER BY r.role_code) AS roles,
-              (SELECT count(*)::int FROM rider_assignments ra JOIN orders o ON o.id=ra.order_id
-                WHERE ra.rider_id=a.id AND ra.ended_at IS NULL AND o.status IN ('placed','packed','out_for_delivery')) AS "activeOrders"
-         FROM accounts a JOIN account_roles r ON r.account_id=a.id WHERE r.role_code IN ('super_admin','rider','packer') GROUP BY a.id ORDER BY a.display_name`)).rows;
+    return (await this.db.query(`${this.STAFF} ORDER BY a.display_name`, [this.config.timezone])).rows;
+  }
+
+  @Get('staff/:id')
+  async staffMember(@Param('id') id: string) {
+    const person = await this.db.one(`${this.STAFF} AND a.id=$2`, [this.config.timezone, idParam(id)]);
+    if (!person) throw notFound('Staff member not found.');
+    // The orders they finished and, for a rider, the ones they hold now; newest first.
+    const orders = (await this.db.query(
+      `SELECT o.id, o.order_number::text AS number, o.status, w.at FROM (
+         SELECT h.order_id, h.changed_at AS at FROM order_status_history h WHERE h.changed_by=$1 AND h.to_status='packed'
+           AND EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=$1 AND r.role_code='packer')
+         UNION ALL
+         SELECT ra.order_id, COALESCE(dp.delivered_at, ra.assigned_at) FROM rider_assignments ra
+           LEFT JOIN delivery_proofs dp ON dp.assignment_id=ra.id WHERE ra.rider_id=$1 AND ra.ended_at IS NULL
+       ) w JOIN orders o ON o.id=w.order_id WHERE o.status <> 'cancelled' ORDER BY w.at DESC LIMIT 50`, [id])).rows;
+    return { ...person, orders };
   }
 
   @Post('riders')

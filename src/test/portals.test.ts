@@ -78,6 +78,27 @@ test('packer packs and picks a rider; the rider accepts and only then sends it o
   assert.equal((await p(`orders/${o.id}/remove-rider`)).body.error.code, 'already_out');
 });
 
+test('the admin sees how many orders each packer packed and each rider delivered', async () => {
+  const get = async (id: string) => (await c.api.get(`/v1/admin/staff/${id}`).set(admin)).body;
+  const [p0, r0] = [await get(packer.id), await get(ravi.id)];
+  const o = await placed('9400000011');
+  await p(`orders/${o.id}/pack`);
+  await p(`orders/${o.id}/assign`, { riderId: ravi.id });
+  const r = (path: string) => c.api.post(`/v1/rider/orders/${o.id}/${path}`).set(bearer(ravi.token));
+  await r('accept'); await r('start');
+  assert.equal((await get(ravi.id)).delivered.total, r0.delivered.total, 'counted only once delivered');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  assert.equal((await r('deliver').attach('photo', png, 'x.png')).status, 200);
+  const [p1, r1] = [await get(packer.id), await get(ravi.id)];
+  assert.deepEqual([p1.packed.total - p0.packed.total, p1.packed.today - p0.packed.today, p1.packed.reachedCustomer - p0.packed.reachedCustomer], [1, 1, 1]);
+  assert.deepEqual([r1.delivered.total - r0.delivered.total, r1.delivered.month - r0.delivered.month, r1.packed.total], [1, 1, 0]);
+  assert.deepEqual([p1.orders[0].number, r1.orders[0].number, r1.orders[0].status], [o.number, o.number, 'delivered']);
+  const inList = (await c.api.get('/v1/admin/staff').set(admin)).body.find((s: any) => s.id === ravi.id);
+  assert.deepEqual(inList.delivered, r1.delivered);
+  assert.equal((await c.api.get(`/v1/admin/staff/${o.u.id}`).set(admin)).status, 404, 'a customer is not staff');
+  assert.equal((await c.api.get(`/v1/admin/staff/${ravi.id}`).set(bearer(packer.token))).status, 403);
+});
+
 test('the packer can take an order back from a rider who accepted, and choose anyone again', async () => {
   const o = await placed('9400000010');
   await p(`orders/${o.id}/pack`);
