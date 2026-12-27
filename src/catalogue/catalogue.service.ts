@@ -5,11 +5,13 @@ import { Db, Queryable } from '../db';
 import type { Charge } from '../orders/pricing';
 import { STORAGE, Storage } from '../storage/storage';
 
-export interface VariantDto { id: string; label: string; pricePaise: number; mrpPaise: number; maxQuantity: number }
+export interface VariantDto { id: string; label: string; pricePaise: number; mrpPaise: number; maxQuantity: number; stockUsage: number }
 export interface ProductDto {
   id: string; slug: string; name: string; localName: string; category: string; subcategory: string;
   image: string | null; images: string[]; origin: string; shelfLife: string; description: string;
   tags: string[]; rating: number; inStock: boolean; variants: VariantDto[];
+  /** Stock left in the smallest unit (g, ml or piece), shared by every pack size: each pack takes its `stockUsage`. */
+  available: number;
   /** Name of the "More types of…" group this product belongs to, or null. */
   varietyGroup: string | null;
   keywords: string[];
@@ -70,13 +72,16 @@ export class CatalogueService {
   private dto(r: ProductRow): ProductDto {
     const variants = (r.variants ?? []).map((v) => ({
       id: v.id, label: v.label, pricePaise: v.pricePaise, mrpPaise: v.mrpPaise,
-      maxQuantity: Math.min(MAX_QTY_PER_LINE, Math.floor(r.available / v.stockUsage)),
+      maxQuantity: Math.min(MAX_QTY_PER_LINE, Math.floor(r.available / v.stockUsage)), stockUsage: v.stockUsage,
     }));
+    // The most one order could take, so the shop's real stock figure stays private when it is higher.
+    const most = variants.reduce((sum, v) => sum + v.stockUsage * MAX_QTY_PER_LINE, 0);
     const images = (r.images ?? []).map((k) => this.storage.publicUrl(k));
     return {
       id: r.id, slug: r.slug, name: r.name, localName: r.local_name, category: r.category, subcategory: r.subcategory,
       image: images[0] ?? null, images, origin: r.origin, shelfLife: r.shelf_life, description: r.description,
       tags: r.tags, rating: r.rating, inStock: variants.some((v) => v.maxQuantity > 0), variants,
+      available: Math.min(r.available, most),
       varietyGroup: r.variety_group, keywords: r.keywords,
     };
   }

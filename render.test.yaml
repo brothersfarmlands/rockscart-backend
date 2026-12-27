@@ -51,9 +51,18 @@ services:
       - key: ONLINE_PAYMENTS
         value: demo
       - key: CORS_ORIGINS
-        value: https://rockscart-test-admin.onrender.com,https://rockscart-test-packer.onrender.com,https://rockscart-test-rider.onrender.com
+        value: https://rockscart-test-admin.onrender.com,https://rockscart-test-packer.onrender.com,https://rockscart-test-rider.onrender.com,https://rockscart-test-shop.onrender.com
       - key: PUBLIC_MEDIA_BASE_URL
         value: https://rockscart-test-api.onrender.com/media
+
+  # The customer app, opened in a browser. Sign in with any mobile number: the code fills in by itself and no SMS is sent.
+  - type: web
+    name: rockscart-test-shop
+    runtime: static
+    repo: https://github.com/brothersfarmlands/rockscart-app
+    branch: claude/project-thread-b0p9ui
+    buildCommand: git clone --depth 1 -b 3.50.3 https://github.com/flutter/flutter.git "$HOME/flutter" && "$HOME/flutter/bin/flutter" build web --release --dart-define=API_URL=https://rockscart-test-api.onrender.com
+    staticPublishPath: build/web
 
   - type: web
     name: rockscart-test-admin

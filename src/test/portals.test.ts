@@ -206,6 +206,40 @@ test('delivery follows the sector and society list, never the pincode', async ()
   assert.equal((await c.api.patch('/v1/me/preferences').set(bearer(u.token)).send({ societyId: await c.society() })).body.societyId, await c.society());
 });
 
+test('the admin sees who lives outside our delivery areas, and how to reach them', async () => {
+  const u = await c.customer('9400000017'); const other = await c.customer('9400000018');
+  const ask = (token: string, body: object) => c.api.put('/v1/me/area-request').set(bearer(token)).send(body);
+  const list = async (done = false) => (await c.api.get(`/v1/admin/delivery-areas/requests?done=${done}`).set(admin)).body;
+  const mine = async () => (await c.api.get('/v1/me/preferences').set(bearer(u.token))).body.areaRequest;
+  await c.api.patch('/v1/me').set(bearer(u.token)).send({ name: 'Meera', email: 'meera@example.com' });
+  assert.equal(await mine(), null);
+  assert.equal((await ask(u.token, { sector: ' ', society: 'House 12', city: 'Faridabad' })).status, 400);
+  const place = { sector: 'Sector 19', society: 'House 12', city: 'Faridabad' };
+  assert.deepEqual((await ask(u.token, place)).body, place);
+  assert.equal((await ask(other.token, { ...place, sector: 'sector 19' })).status, 200);
+  assert.deepEqual(await mine(), place);
+
+  const now = await list();
+  assert.deepEqual(now.places.map((p: any) => [p.sector.toLowerCase(), p.city, p.customers]), [['sector 19', 'Faridabad', 2]]);
+  const r = now.items.find((x: any) => x.customerId === u.id);
+  assert.deepEqual([r.name, r.phone, r.email, r.sector, r.society], ['Meera', '+919400000017', 'meera@example.com', 'Sector 19', 'House 12']);
+  const inbox = (await c.api.get('/v1/me/notifications?limit=50').set(admin)).body.items.filter((n: any) => n.event === 'area_request');
+  assert.equal(inbox.length, 2);
+  assert.ok(!JSON.stringify(inbox).includes('Meera'));
+  assert.equal((await c.api.get('/v1/admin/delivery-areas/requests').set(bearer(u.token))).status, 403);
+
+  assert.equal((await c.api.patch(`/v1/admin/delivery-areas/requests/${r.id}`).set(admin).send({ done: true })).status, 200);
+  assert.deepEqual([(await list()).items.length, (await list(true)).items[0].id], [1, r.id]);
+  // Asking for another place puts the same customer back on the list once.
+  await ask(u.token, { ...place, sector: 'Sector 21' });
+  assert.deepEqual((await list()).items.map((x: any) => x.sector), ['Sector 21', 'sector 19']);
+  // Finding their society, or deleting the account, takes them off it.
+  await c.api.patch('/v1/me/preferences').set(bearer(other.token)).send({ societyId: await c.society() });
+  assert.deepEqual((await list()).items.map((x: any) => x.customerId), [u.id]);
+  assert.equal((await c.api.delete('/v1/me').set(bearer(u.token))).status, 204);
+  assert.deepEqual([(await list()).items.length, (await list(true)).items.length], [0, 1]);
+});
+
 test('handling fee and other charges appear on new bills and are not charged on added items', async () => {
   const terms = { deliveryFeePaise: 2500, freeDeliveryMinPaise: 19900, addItemsWindowMinutes: 30 };
   await c.api.post('/v1/admin/pricing').set(admin).send({ ...terms, handlingFeePaise: 500, extraCharges: [{ name: 'Packing', amountPaise: 300 }] });

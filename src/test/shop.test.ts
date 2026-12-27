@@ -246,6 +246,12 @@ test('two customers cannot both buy the last pack', async () => {
   const big = await c.variant('last-one', '500 g');
   const shown = (await c.api.get('/v1/products/last-one')).body.variants.map((v: any) => [v.label, v.maxQuantity]);
   assert.deepEqual(shown, [['500 g', 1], ['250 g', 2]], 'pack sizes share one stock: 500 g left is two 250 g packs or one 500 g pack');
+  const seen = (await c.api.get('/v1/products/last-one')).body;
+  assert.deepEqual([seen.available, seen.variants.map((v: any) => v.stockUsage)], [500, [500, 250]]);
+  const greedy = await c.customer('9100000099'); await c.address(greedy.token);
+  const half = await c.variant('last-one', '250 g');
+  const mixed = await c.order(greedy.token, [{ variantId: big, quantity: 1 }, { variantId: half, quantity: 1 }]);
+  assert.equal(mixed.body.error.code, 'insufficient_stock', 'pack sizes together may not pass the stock');
   const a = await c.customer('9100000013'); const b = await c.customer('9100000014');
   await c.address(a.token); await c.address(b.token);
   const [ra, rb] = await Promise.all([c.order(a.token, [{ variantId: big, quantity: 1 }]), c.order(b.token, [{ variantId: big, quantity: 1 }])]);

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { Actor, CurrentActor, Roles, badRequest, conflict, idParam, notFound, parse } from '../common/http';
 import { Db, isUniqueViolation } from '../db';
@@ -22,6 +22,32 @@ export class AreasController {
       `SELECT s.id, s.name, s.sort_order AS "sortOrder", s.active,
               COALESCE((SELECT json_agg(json_build_object('id', y.id, 'name', y.name, 'active', y.active) ORDER BY lower(y.name)) FROM delivery_societies y WHERE y.sector_id=s.id), '[]') AS societies
          FROM delivery_sectors s ORDER BY s.sort_order, s.name`)).rows;
+  }
+
+  /** Customers who live outside the list, newest first, and how many are waiting in each place. */
+  @Get('requests')
+  async requests(@Query() query: unknown) {
+    const f = parse(z.object({
+      done: z.enum(['true', 'false']).default('false'), limit: z.coerce.number().int().min(1).max(200).default(50), offset: z.coerce.number().int().min(0).default(0),
+    }), query);
+    const places = (await this.db.query(
+      `SELECT min(sector) AS sector, min(city) AS city, count(*)::int AS customers FROM delivery_area_requests
+        WHERE done_at IS NULL GROUP BY lower(sector), lower(city) ORDER BY count(*) DESC, min(sector) LIMIT 50`)).rows;
+    const items = (await this.db.query(
+      `SELECT r.id, r.account_id AS "customerId", a.display_name AS name, a.phone_e164 AS phone, a.email, r.sector, r.society, r.city,
+              r.requested_at AS "requestedAt", r.done_at AS "doneAt"
+         FROM delivery_area_requests r JOIN accounts a ON a.id=r.account_id
+        WHERE (r.done_at IS NOT NULL) = $1 ORDER BY r.requested_at DESC, r.id LIMIT $2 OFFSET $3`, [f.done === 'true', f.limit, f.offset])).rows;
+    return { places, items };
+  }
+
+  @Patch('requests/:id')
+  async patchRequest(@CurrentActor() a: Actor, @Param('id') id: string, @Body() body: unknown) {
+    const { done } = parse(z.strictObject({ done: z.boolean() }), body);
+    const r = await this.db.query(`UPDATE delivery_area_requests SET done_at = CASE WHEN $2 THEN COALESCE(done_at, now()) END WHERE id=$1`, [idParam(id), done]);
+    if (r.rowCount === 0) throw notFound('Not found.');
+    await writeAudit(this.db, a, 'area_request.update', 'area_request', id, { done });
+    return { id, done };
   }
 
   @Post('sectors')

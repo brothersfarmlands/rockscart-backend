@@ -59,11 +59,12 @@ Base URL: `https://<your-server>/v1`. JSON in, JSON out (`content-type: applicat
 { "id": "2d73…", "slug": "tomato", "name": "Tomato (Hybrid)", "localName": "Tamatar", "category": "vegetables", "subcategory": "daily",
   "image": "https://…/media/seed/products/tomato.webp", "images": ["…"], "origin": "Nashik, Maharashtra", "shelfLife": "4–5 days",
   "description": "…", "tags": ["bestseller", "fresh"], "rating": 4.6, "inStock": true,
-  "variants": [{ "id": "ba22…", "label": "250 g", "pricePaise": 1100, "mrpPaise": 1300, "maxQuantity": 50 }],
+  "variants": [{ "id": "ba22…", "label": "250 g", "pricePaise": 1100, "mrpPaise": 1300, "maxQuantity": 50, "stockUsage": 250 }],
+  "available": 35000,
   "varietyGroup": "Tomato", "keywords": [] }
 ```
 
-`maxQuantity` is how many of that pack can be added right now (0 = out of stock). Pack sizes of one product share its stock.
+`maxQuantity` is how many of that pack can be added right now (0 = out of stock). Pack sizes of one product share its stock: `available` is what is left (g, ml or pieces, capped at the most one order can take) and each pack takes its `stockUsage`, so all packs of a product in the cart together may not need more than `available`.
 
 ## 3. Customer account (`customer` role unless noted)
 
@@ -71,12 +72,13 @@ Base URL: `https://<your-server>/v1`. JSON in, JSON out (`content-type: applicat
 |---|---|
 | `GET /me`, `PATCH /me` | Any signed-in account. Patch `{ name?, email? }` → profile. `409 email_is_sign_in` when the account has no mobile number yet: the email is its only sign-in |
 | `GET /me/preferences`, `PATCH /me/preferences` | `{ theme, orderUpdates, offers, newProducts, promotions, whatsappOptIn, societyId }` (all optional on patch). `societyId` is the area picked after sign-in |
+| `PUT /me/area-request` | `{ sector, society, city }` – where a customer outside our delivery areas lives. One per customer; sending it again replaces it. The preferences return it as `areaRequest` (or null). The Super Admin gets an `area_request` notification |
 | `GET /me/addresses` | `[Address]`, default first |
 | `POST /me/addresses`, `PUT /me/addresses/:id` | `{ label: Home\|Work\|Other, recipientName, phone, house, societyId, landmark?, pincode?, latitude?, longitude?, isDefault? }` – `street`, `city` and `state` follow from the society and are returned with `society`, `sector` and `canDeliver`. `400 area_required`, `400 area_unavailable`. The first address is always the default |
 | `DELETE /me/addresses/:id` | 204; another address becomes the default |
 | `GET /me/wishlist` | `[Product]` |
 | `PUT /me/wishlist/:productId`, `DELETE /me/wishlist/:productId` | 204 |
-| `GET /me/notifications?limit=&offset=` | Any account. `{ unread, items: [{ id, event, title, body, orderId, read, createdAt, sentOnWhatsapp }] }`. `event`: `order_placed`, `out_for_delivery`, `delivered`, `order_cancelled` (riders: `order_assigned`, `order_unassigned`; Super Admin: `low_stock`). Open `orderId` for "View order details". |
+| `GET /me/notifications?limit=&offset=` | Any account. `{ unread, items: [{ id, event, title, body, orderId, read, createdAt, sentOnWhatsapp }] }`. `event`: `order_placed`, `out_for_delivery`, `delivered`, `order_cancelled` (riders: `order_assigned`, `order_unassigned`; Super Admin: `low_stock`, `area_request`). Open `orderId` for "View order details". |
 | `POST /me/notifications/read` | `{ ids? }` – omit `ids` to mark all read (204) |
 | `PUT /me/devices` | Any account. `{ token, platform: android\|ios }` – the phone's push token, after login (204) |
 | `POST /me/live` | 204. The open app and shop call it once a minute; it feeds "Customers live now" |
@@ -160,6 +162,8 @@ In a web page use `<input type="file" accept="image/*" capture="environment">` t
 **Offers and terms:** `GET/POST /admin/coupons`, `PATCH /admin/coupons/:id` (`{ code, title, description, kind, value, minOrderPaise, maxDiscountPaise?, firstOrderOnly, perCustomerLimit?, totalLimit?, startsAt?, endsAt?, active }`) · `GET/POST /admin/banners`, `PATCH /admin/banners/:id` (`{ label, title, subtitle, cta, imageId, videoId?, categorySlug?, placement: home|deals|both, tone: brand|sun|leaf, sortOrder, active, startsAt?, endsAt? }`) · `GET /admin/pricing`, `POST /admin/pricing { deliveryFeePaise, freeDeliveryMinPaise, addItemsWindowMinutes, handlingFeePaise?, extraCharges?: [{ name, amountPaise }] }` – new terms apply to new orders only.
 
 **Delivery areas:** `GET /admin/delivery-areas` (switched-off ones too) · `POST …/sectors { name }` · `PATCH …/sectors/:id { name?, sortOrder?, active? }` · `POST …/sectors/:id/societies { name }` · `PATCH …/societies/:id { name?, active? }`. `409 name_exists`.
+
+**Customers outside our areas:** `GET /admin/delivery-areas/requests?done=false&limit=&offset=` → `{ places: [{ sector, city, customers }], items: [{ id, customerId, name, phone, email, sector, society, city, requestedAt, doneAt }] }` · `PATCH …/requests/:id { done }`.
 
 **Content and money:** `PUT /admin/settings/popular_searches { value: [..] }` · `PUT /admin/settings/support { value: { hours, phone, email } }` · `PUT /admin/pages/:slug { title, body, published }` · `PUT /admin/settings/admin_alerts { value: { whatsapp: "98…" | null } }` · `PUT /admin/settings/refund_deductions { value: [{ name, amountPaise }] }` · `PUT /admin/settings/delivery_terms { value: "…" }` · `GET /admin/refunds` · `POST /admin/refunds/:id/send` (again through Razorpay, when `canSend`) · `POST /admin/refunds/:id/settle` (paid outside Razorpay).
 

@@ -4,6 +4,7 @@ import { AuthService } from '../auth/auth.service';
 import { CatalogueService } from '../catalogue/catalogue.service';
 import { Actor, CurrentActor, Roles, badRequest, conflict, idParam, normalisePhone, notFound, parse, phoneSchema, uuid } from '../common/http';
 import { Db, Queryable, isUniqueViolation } from '../db';
+import { notifyAdmins } from '../notify/notify';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const addressBody = z.strictObject({
@@ -22,7 +23,9 @@ const ADDRESSES = `SELECT a.id, a.label, a.recipient_name AS "recipientName", a.
         a.city, a.state, a.pincode, a.latitude, a.longitude, a.is_default AS "isDefault", a.society_id AS "societyId", y.name AS society, s.name AS sector,
         COALESCE(y.active AND s.active, false) AS "canDeliver"
    FROM addresses a LEFT JOIN delivery_societies y ON y.id=a.society_id LEFT JOIN delivery_sectors s ON s.id=y.sector_id`;
-const PREF_COLS = `theme, order_updates AS "orderUpdates", offers, new_products AS "newProducts", promotions, whatsapp_opt_in AS "whatsappOptIn", society_id AS "societyId"`;
+const PREF_COLS = `theme, order_updates AS "orderUpdates", offers, new_products AS "newProducts", promotions, whatsapp_opt_in AS "whatsappOptIn", society_id AS "societyId",
+  (SELECT json_build_object('sector', r.sector, 'society', r.society, 'city', r.city) FROM delivery_area_requests r WHERE r.account_id=customer_preferences.account_id) AS "areaRequest"`;
+const areaRequestBody = z.strictObject({ sector: text(80), society: text(160), city: text(80) });
 const MAX_ADDRESSES = 20;
 // Every sector on the delivery list is in Greater Faridabad.
 const CITY = 'Faridabad';
@@ -85,7 +88,7 @@ export class CustomerController {
         `SELECT count(*)::int AS n FROM orders WHERE customer_id=$1 AND status IN ('placed','packed','out_for_delivery')`, [a.id]);
       if (open && open.n > 0) throw conflict('orders_in_progress', 'Please wait until your current order is delivered or cancelled, then delete your account.');
       for (const [table, col] of [['addresses', 'account_id'], ['device_tokens', 'account_id'], ['wishlists', 'account_id'], ['carts', 'customer_id'],
-        ['saved_payment_methods', 'account_id'], ['customer_preferences', 'account_id']] as const) {
+        ['saved_payment_methods', 'account_id'], ['customer_preferences', 'account_id'], ['delivery_area_requests', 'account_id']] as const) {
         await tx.query(`DELETE FROM ${table} WHERE ${col}=$1`, [a.id]);
       }
       await tx.query(
@@ -115,7 +118,11 @@ export class CustomerController {
   @Patch('preferences') @Roles('customer')
   async setPrefs(@CurrentActor() a: Actor, @Body() body: unknown) {
     const b = parse(prefsBody, body);
-    if (b.societyId) await this.society(this.db, b.societyId);
+    if (b.societyId) {
+      await this.society(this.db, b.societyId);
+      // They found their society after all.
+      await this.db.query(`UPDATE delivery_area_requests SET done_at=now() WHERE account_id=$1 AND done_at IS NULL`, [a.id]);
+    }
     await this.db.query(`INSERT INTO customer_preferences(account_id) VALUES ($1) ON CONFLICT DO NOTHING`, [a.id]);
     // Turning WhatsApp on records when and where the customer agreed; turning it off takes effect on the next message.
     await this.db.query(
@@ -127,6 +134,25 @@ export class CustomerController {
         WHERE account_id=$1`,
       [a.id, b.theme ?? null, b.orderUpdates ?? null, b.offers ?? null, b.newProducts ?? null, b.promotions ?? null, b.whatsappOptIn ?? null, b.societyId ?? null]);
     return this.db.one(`SELECT ${PREF_COLS} FROM customer_preferences WHERE account_id=$1`, [a.id]);
+  }
+
+  /** "We don't deliver in your area yet": where this customer lives, for the shop to see who is waiting and where. */
+  @Put('area-request') @Roles('customer')
+  async areaRequest(@CurrentActor() a: Actor, @Body() body: unknown) {
+    const b = parse(areaRequestBody, body);
+    await this.db.tx(async (tx) => {
+      const r = (await tx.one<{ id: string }>(
+        `INSERT INTO delivery_area_requests(account_id, sector, society, city) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (account_id) DO UPDATE SET sector=$2, society=$3, city=$4, requested_at=now(), done_at=NULL RETURNING id`,
+        [a.id, b.sector, b.society, b.city]))!;
+      // At most one a day for each customer. It names the place only: the person's details stay on the list, where they can be erased.
+      await notifyAdmins(tx, {
+        eventType: 'area_request', dedupeKey: `area_request:${r.id}:${new Date().toISOString().slice(0, 10)}`,
+        title: `Delivery wanted in ${b.sector}`,
+        body: `A customer in ${b.sector}, ${b.city} is outside our delivery areas. See Area requests for their details.`,
+      });
+    });
+    return b;
   }
 
   // ----- addresses -----
