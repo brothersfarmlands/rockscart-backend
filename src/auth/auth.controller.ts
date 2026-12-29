@@ -5,7 +5,7 @@ import { AuthService } from './auth.service';
 
 const otpRequest = z.strictObject({ phone: phoneSchema });
 const otpVerify = z.strictObject({ phone: phoneSchema, code: z.string().regex(/^\d{4,8}$/), whatsappOptIn: z.boolean().optional() });
-const staffLogin = z.strictObject({ email: z.string().email().max(200), password: z.string().min(1).max(200) });
+const staffLogin = z.strictObject({ email: z.string().email().max(200), password: z.string().min(1).max(200), portal: z.enum(['admin', 'packer', 'rider']).optional() });
 const refresh = z.strictObject({ refreshToken: z.string().min(20).max(200) });
 
 @Controller('v1/auth')
@@ -33,7 +33,7 @@ export class AuthController {
   @Public() @Post('staff/login') @HttpCode(200)
   staff(@Body() body: unknown) {
     const b = parse(staffLogin, body);
-    return this.auth.staffLogin(b.email, b.password);
+    return this.auth.staffLogin(b.email, b.password, b.portal);
   }
 
   @Public() @Post('refresh') @HttpCode(200)

@@ -2,13 +2,16 @@ import { Inject, Injectable } from '@nestjs/common';
 import { notFound, rupees } from '../common/http';
 import { CONFIG, Config } from '../config';
 import { Db, Queryable } from '../db';
+import type { Charge } from '../orders/pricing';
 import { STORAGE, Storage } from '../storage/storage';
 
-export interface VariantDto { id: string; label: string; pricePaise: number; mrpPaise: number; maxQuantity: number }
+export interface VariantDto { id: string; label: string; pricePaise: number; mrpPaise: number; maxQuantity: number; stockUsage: number }
 export interface ProductDto {
   id: string; slug: string; name: string; localName: string; category: string; subcategory: string;
   image: string | null; images: string[]; origin: string; shelfLife: string; description: string;
   tags: string[]; rating: number; inStock: boolean; variants: VariantDto[];
+  /** Stock left in the smallest unit (g, ml or piece), shared by every pack size: each pack takes its `stockUsage`. */
+  available: number;
   /** Name of the "More types of…" group this product belongs to, or null. */
   varietyGroup: string | null;
   keywords: string[];
@@ -69,13 +72,16 @@ export class CatalogueService {
   private dto(r: ProductRow): ProductDto {
     const variants = (r.variants ?? []).map((v) => ({
       id: v.id, label: v.label, pricePaise: v.pricePaise, mrpPaise: v.mrpPaise,
-      maxQuantity: Math.min(MAX_QTY_PER_LINE, Math.floor(r.available / v.stockUsage)),
+      maxQuantity: Math.min(MAX_QTY_PER_LINE, Math.floor(r.available / v.stockUsage)), stockUsage: v.stockUsage,
     }));
+    // The most one order could take, so the shop's real stock figure stays private when it is higher.
+    const most = variants.reduce((sum, v) => sum + v.stockUsage * MAX_QTY_PER_LINE, 0);
     const images = (r.images ?? []).map((k) => this.storage.publicUrl(k));
     return {
       id: r.id, slug: r.slug, name: r.name, localName: r.local_name, category: r.category, subcategory: r.subcategory,
       image: images[0] ?? null, images, origin: r.origin, shelfLife: r.shelf_life, description: r.description,
       tags: r.tags, rating: r.rating, inStock: variants.some((v) => v.maxQuantity > 0), variants,
+      available: Math.min(r.available, most),
       varietyGroup: r.variety_group, keywords: r.keywords,
     };
   }
@@ -149,15 +155,16 @@ export class CatalogueService {
 
   /** Pass the open transaction when there is one, so a checkout never waits for a second database connection. */
   async policy(q: Queryable = this.db) {
-    const p = (await q.query<{ id: string; delivery_fee_paise: number; free_delivery_min_paise: number; add_items_window_minutes: number }>(
-      `SELECT id, delivery_fee_paise, free_delivery_min_paise, add_items_window_minutes
+    const p = (await q.query<{ id: string; delivery_fee_paise: number; free_delivery_min_paise: number; add_items_window_minutes: number; handling_fee_paise: number; extra_charges: Charge[] }>(
+      `SELECT id, delivery_fee_paise, free_delivery_min_paise, add_items_window_minutes, handling_fee_paise, extra_charges
          FROM pricing_policies WHERE effective_from <= now() ORDER BY effective_from DESC LIMIT 1`)).rows[0];
     if (!p) throw new Error('No pricing policy is in effect; run the reference seed.');
     return p;
   }
 
-  paymentMethods(): ('cod' | 'upi' | 'card')[] {
-    return this.config.onlinePayments === 'disabled' ? ['cod'] : ['cod', 'upi', 'card'];
+  /** Every order is prepaid: with online payments switched off, nothing can be ordered. */
+  paymentMethods(): ('upi' | 'card')[] {
+    return this.config.onlinePayments === 'disabled' ? [] : ['upi', 'card'];
   }
 
   async setting<T>(key: string, fallback: T): Promise<T> {
@@ -171,12 +178,23 @@ export class CatalogueService {
       currency: 'INR',
       deliveryFeePaise: p.delivery_fee_paise,
       freeDeliveryMinPaise: p.free_delivery_min_paise,
+      handlingFeePaise: p.handling_fee_paise,
+      extraCharges: p.extra_charges,
       addItemsWindowMinutes: p.add_items_window_minutes,
+      deliveryTerms: await this.setting<string>('delivery_terms', ''),
       maxQuantityPerItem: MAX_QTY_PER_LINE,
       paymentMethods: this.paymentMethods(),
       popularSearches: await this.setting<string[]>('popular_searches', []),
       support: await this.setting<Record<string, unknown>>('support', {}),
     };
+  }
+
+  /** Where we deliver: the sectors and societies a customer can choose from. */
+  async deliveryAreas() {
+    return (await this.db.query(
+      `SELECT s.id, s.name, json_agg(json_build_object('id', y.id, 'name', y.name) ORDER BY lower(y.name)) AS societies
+         FROM delivery_sectors s JOIN delivery_societies y ON y.sector_id = s.id AND y.active
+        WHERE s.active GROUP BY s.id ORDER BY s.sort_order, s.name`)).rows;
   }
 
   async page(slug: string) {
@@ -214,7 +232,7 @@ export class CatalogueService {
         if (!o) return reply(await fill(rule.reply_template), [{ label: 'Start shopping', screen: 'categories' }]);
         const label = ({ placed: 'Order placed', packed: 'Packed', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled' } as Record<string, string>)[o.status];
         const active = ['placed', 'packed', 'out_for_delivery'].includes(o.status);
-        return reply(`Your ${active ? '' : 'latest '}order RC${o.order_number} (${rupees(o.total_paise)}) is: ${label}.`,
+        return reply(`Your ${active ? '' : 'latest '}order #${o.order_number} (${rupees(o.total_paise)}) is: ${label}.`,
           [...(active ? [{ label: 'Track order', screen: 'track', orderId: o.id }] : []), { label: 'My Orders', screen: 'orders' }]);
       }
       const link = rule.action_key && labels[rule.action_key] ? [{ label: labels[rule.action_key]!, screen: rule.action_key }] : [];

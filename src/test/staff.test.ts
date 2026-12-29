@@ -38,12 +38,25 @@ const placed = async (phone: string, qty = 2, whatsapp?: boolean) => {
   return { u, id: o.body.id as string, number: o.body.number as string };
 };
 const assign = (orderId: string, riderId: string, token = admin) => c.api.post(`/v1/admin/orders/${orderId}/assign`).set(bearer(token)).send({ riderId });
+/** Packed, accepted by the rider and on its way. */
+const sendOut = async (orderId: string, token: string) => {
+  assert.equal((await c.api.post(`/v1/admin/orders/${orderId}/pack`).set(bearer(admin))).status, 200);
+  assert.equal((await c.api.post(`/v1/rider/orders/${orderId}/accept`).set(bearer(token))).status, 200);
+  return c.api.post(`/v1/rider/orders/${orderId}/start`).set(bearer(token));
+};
 const deliver = (orderId: string, token: string, file: Buffer | null = PNG) => {
   const req = c.api.post(`/v1/rider/orders/${orderId}/deliver`).set(bearer(token)).field('note', 'Handed to customer');
   return file ? req.attach('photo', file, { filename: 'photo.png', contentType: 'image/png' }) : req;
 };
 
-test('only the Super Admin can assign riders, and only to real active riders', async () => {
+test('the admin lists show each product with its first picture', async () => {
+  for (const path of ['inventory', 'products']) {
+    const rows = (await c.api.get(`/v1/admin/${path}?limit=200`).set(bearer(admin))).body;
+    assert.ok(rows.some((p: any) => /^https?:.*\.(webp|png|jpe?g)$/.test(p.image)), path);
+  }
+});
+
+test('riders and customers cannot assign riders, and only to real active riders', async () => {
   const o = await placed('9200000001');
   assert.equal((await assign(o.id, rider1.id, rider1.token)).status, 403);
   assert.equal((await assign(o.id, rider1.id, o.u.token)).status, 403);
@@ -66,8 +79,9 @@ test('a rider sees only the orders assigned to them, with delivery details only'
   const ids = list.body.map((o: any) => o.id);
   assert.ok(ids.includes(mine.id) && !ids.includes(theirs.id) && !ids.includes(nobody.id));
   const one = list.body.find((o: any) => o.id === mine.id);
-  assert.equal(one.address.city, 'Jaipur');
-  assert.equal(one.dueOnDeliveryPaise, 5500);
+  assert.equal(one.address.street, 'RPS Savana, Sector 88');
+  assert.equal(one.address.phone, '+919812345678');
+  assert.doesNotMatch(JSON.stringify(list.body), /paise|price|coupon|payment/i, 'no money anywhere');
   assert.equal(one.items[0].quantity, 3);
   for (const hidden of ['bill', 'payments', 'customer', 'timeline']) assert.equal(one[hidden], undefined, hidden);
   for (const id of [theirs.id, nobody.id]) {
@@ -103,10 +117,12 @@ test('a rider cannot change stock, prices, staff or roles', async () => {
 test('full delivery: pack, send out, photo required, stock sold, cash collected, customer told on app and WhatsApp', async () => {
   const o = await placed('9200000005', 4, true);
   const start = await level();
-  assert.equal((await c.api.post(`/v1/admin/orders/${o.id}/dispatch`).set(bearer(admin))).body.error.code, 'rider_required');
+  assert.equal((await c.api.post(`/v1/admin/orders/${o.id}/dispatch`).set(bearer(admin))).status, 404, 'only the rider sends an order out');
   await assign(o.id, rider1.id);
   assert.equal((await c.api.post(`/v1/admin/orders/${o.id}/pack`).set(bearer(admin))).body.status, 'packed');
   assert.equal((await deliver(o.id, rider1.token)).body.error.code, 'invalid_status', 'not yet out for delivery');
+  assert.equal((await c.api.post(`/v1/rider/orders/${o.id}/start`).set(bearer(rider1.token))).body.error.code, 'accept_first');
+  assert.ok((await c.api.post(`/v1/rider/orders/${o.id}/accept`).set(bearer(rider1.token))).body.acceptedAt);
   const out = await c.api.post(`/v1/rider/orders/${o.id}/start`).set(bearer(rider1.token));
   assert.equal(out.body.status, 'out_for_delivery');
   const customerView = await c.api.get(`/v1/orders/${o.id}`).set(bearer(o.u.token));
@@ -123,11 +139,11 @@ test('full delivery: pack, send out, photo required, stock sold, cash collected,
   assert.equal(done.status, 200, JSON.stringify(done.body));
   assert.equal(done.body.status, 'delivered');
   assert.equal(done.body.hasDeliveryPhoto, true);
-  assert.equal(done.body.dueOnDeliveryPaise, 0, 'cash is recorded as collected');
+  assert.doesNotMatch(JSON.stringify(done.body), /paise/i);
   const end = await level();
   assert.deepEqual([end.onHand, end.reserved], [start.onHand - 4, start.reserved - 4]);
   assert.equal((await deliver(o.id, rider1.token)).body.error.code, 'invalid_status', 'cannot be delivered twice');
-  assert.equal((await c.api.post(`/v1/orders/${o.id}/cancel`).set(bearer(o.u.token))).body.error.code, 'cannot_cancel');
+  assert.equal((await c.api.post(`/v1/admin/orders/${o.id}/cancel`).set(bearer(admin)).send({})).body.error.code, 'cannot_cancel');
 
   // customer inbox links each update to this order
   const inbox = (await c.api.get('/v1/me/notifications').set(bearer(o.u.token))).body;
@@ -152,7 +168,7 @@ test('full delivery: pack, send out, photo required, stock sold, cash collected,
 test('the delivery photo is private: Super Admin and the delivering rider only', async () => {
   const o = await placed('9200000006');
   await assign(o.id, rider1.id);
-  await c.api.post(`/v1/rider/orders/${o.id}/start`).set(bearer(rider1.token));
+  await sendOut(o.id, rider1.token);
   assert.equal((await deliver(o.id, rider1.token)).status, 200);
   const forAdmin = await c.api.get(`/v1/admin/orders/${o.id}/delivery-photo`).set(bearer(admin)).buffer(true).parse((res, cb) => {
     const chunks: Buffer[] = []; res.on('data', (d: Buffer) => chunks.push(d)); res.on('end', () => cb(null, Buffer.concat(chunks)));
@@ -179,7 +195,7 @@ test('the delivery photo is private: Super Admin and the delivering rider only',
 test('switching WhatsApp off stops messages that were already queued; app notifications still arrive', async () => {
   const o = await placed('9200000007', 2, true);
   await assign(o.id, rider1.id);
-  await c.api.post(`/v1/rider/orders/${o.id}/start`).set(bearer(rider1.token));
+  await sendOut(o.id, rider1.token);
   await c.api.patch('/v1/me/preferences').set(bearer(o.u.token)).send({ whatsappOptIn: false });
   c.hooks.length = 0;
   while ((await c.worker.processBatch()) > 0);
@@ -198,7 +214,7 @@ test('a customer who never agreed gets no WhatsApp; phone push goes to registere
   const o = await placed('9200000008', 2, false);
   await c.api.put('/v1/me/devices').set(bearer(o.u.token)).send({ token: 'fcm-token-'.padEnd(40, 'x'), platform: 'android' });
   await assign(o.id, rider1.id);
-  await c.api.post(`/v1/admin/orders/${o.id}/dispatch`).set(bearer(admin));
+  await sendOut(o.id, rider1.token);
   c.hooks.length = 0;
   while ((await c.worker.processBatch()) > 0);
   assert.equal(c.hooks.filter((h) => h.path === '/whatsapp').length, 0);
@@ -252,9 +268,11 @@ test('each product has its own low-stock limit; reaching it alerts the Super Adm
 test('admin cancels an order on its way: stock returns and the rider loses it', async () => {
   const o = await placed('9200000010', 5);
   await assign(o.id, rider1.id);
-  await c.api.post(`/v1/admin/orders/${o.id}/dispatch`).set(bearer(admin));
+  await sendOut(o.id, rider1.token);
   const before = await level();
-  assert.equal((await c.api.post(`/v1/orders/${o.id}/cancel`).set(bearer(o.u.token))).body.error.code, 'cannot_cancel', 'customer cannot cancel once it is on its way');
+  for (const [path, token] of [[`/v1/orders/${o.id}/cancel`, o.u.token], [`/v1/admin/orders/${o.id}/cancel`, rider1.token]] as const) {
+    assert.equal((await c.api.post(path).set(bearer(token)).send({})).status, 403, 'only the Super Admin cancels');
+  }
   const r = await c.api.post(`/v1/admin/orders/${o.id}/cancel`).set(bearer(admin)).send({ note: 'Customer unreachable' });
   assert.equal(r.body.status, 'cancelled');
   assert.equal((await level()).reserved, before.reserved - 5);

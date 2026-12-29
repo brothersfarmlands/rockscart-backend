@@ -15,10 +15,11 @@ Direct SQL is used instead of an ORM because checkout needs row locks, the stock
 | Customer sign-in | Mobile number + SMS code, refresh tokens that rotate, sign-out, blocked accounts cut off at once |
 | Catalogue | 4 categories, 15 sub-categories, all 133 app products with pack sizes, pictures, Hindi names, search, "more types", banners (with video), coupons |
 | Customer account | Profile, addresses, wishlist, notification + WhatsApp + theme preferences, notification inbox, phone registration for push |
-| Orders | Bill preview, checkout (Cash on Delivery), order list / tracking timeline, cancel, **"Forgot to add something?"** inside the time window with no extra delivery fee |
+| Orders | Bill preview, checkout (paid online), order list / tracking timeline, **"Forgot to add something?"** inside the time window with no extra delivery fee |
 | Stock | One stock pool per product shared by its pack sizes, reserved at checkout, sold on delivery, returned on cancel; **per-product low-stock limit** that alerts every Super Admin |
-| Super Admin API | Orders, assign rider, pack / send out / cancel, delivery photo, riders, customers, stock, alerts, products, pack-size prices, coupons, banners, delivery terms, uploads, refunds list. **Since v1.1 the owner manages everything without a developer:** add / edit / switch off / delete categories and sub-categories, move products, delete unused products, pack sizes, coupons and banners, "More types of…" groups, chat answers, pages (drafts too), customer details, history of changes, sales report |
-| Rider API | Only their assigned orders; start delivery; **delivery needs a photo**, stored privately on the order |
+| Super Admin API | Orders, assign rider, pack, cancel with refund deductions, alerts, delivery photo, packers and riders, customers, delivery areas, charges, stock, alerts, products, pack-size prices, coupons, banners, delivery terms, uploads, refunds list. **Since v1.1 the owner manages everything without a developer:** add / edit / switch off / delete categories and sub-categories, move products, delete unused products, pack sizes, coupons and banners, "More types of…" groups, chat answers, pages (drafts too), customer details, history of changes, sales report |
+| Packer API | Paid orders without prices; pack, choose a rider, report a missing item or that no rider accepts within 10 minutes |
+| Rider API | Only their assigned orders, without prices; accept, start delivery; **delivery needs a photo**, stored privately on the order |
 | Customer updates | "Out for delivery" and "Delivered" in the app inbox, plus phone push and WhatsApp (WhatsApp only for customers who agreed) |
 | Chat | Ready-made answers from the `chatbot_rules` table, live delivery terms, coupons, products and the customer's own latest order |
 
@@ -26,7 +27,7 @@ Direct SQL is used instead of an ORM because checkout needs row locks, the stock
 
 - **The Super Admin / Rider web portal screens.** This package is the API they will use.
 - **The Flutter app is not yet connected.** It still uses its built-in sample data; `docs/api.md` maps each app action to its API call.
-- ~~Online payments~~ **Razorpay is now built in** (`ONLINE_PAYMENTS=razorpay`, see `docs/payments.md`). Items added to an existing order are still paid on delivery.
+- ~~Online payments~~ **Razorpay is now built in** (`ONLINE_PAYMENTS=razorpay`, see `docs/payments.md`).
 - **Real SMS, WhatsApp and push delivery.** The API hands each message to a webhook URL you configure; a small relay to your chosen provider (MSG91, Twilio, WhatsApp Business, Firebase) is still to be written. Until then messages are recorded but not sent.
 - Server-side cart, saved cards/UPI ids, chatbot-answer editing endpoints, sub-category editing endpoints (tables exist; edit by SQL for now).
 
@@ -76,7 +77,7 @@ Stock is counted in one unit per product: grams, millilitres or pieces. "1 kg" u
 1. `NODE_ENV=production`, long random `JWT_SECRET` and `OTP_SECRET`, HTTPS in front of the API (nginx, Caddy or your host's load balancer).
 2. `DATABASE_URL` uses the restricted `rockscart_api` login; only `npm run migrate` uses the owner login. Database reachable from the API only, with backups.
 3. `SMS_WEBHOOK_URL` set (required). `WHATSAPP_WEBHOOK_URL`, `PUSH_WEBHOOK_URL` when those providers are ready.
-4. `ONLINE_PAYMENTS=disabled` until a real gateway is integrated.
+4. `ONLINE_PAYMENTS=razorpay`. Every order is paid online, so with `disabled` nobody can order.
 5. Pictures: with `STORAGE_DRIVER=local`, keep `STORAGE_DIR` on a persistent, backed-up disk. With `s3`, the private bucket must not be public. **The S3 driver was written but not run against a real bucket** – test an upload and a delivery photo before relying on it.
 6. Real stock, limits, support phone/email (`PUT /v1/admin/settings/support`), and the customer's real banner video.
 7. Rate limiting for the whole API (requests per IP) belongs in your reverse proxy. The API itself limits login codes per phone number and locks staff accounts after wrong passwords.

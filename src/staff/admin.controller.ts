@@ -11,7 +11,9 @@ import { Db, Queryable, isUniqueViolation } from '../db';
 import { idempotencyKey } from '../orders/orders.controller';
 import { OrdersService } from '../orders/orders.service';
 import { syncStockAlerts } from '../orders/stock';
+import { RazorpayService } from '../payments/razorpay';
 import { STORAGE, Storage, sendFile, sniffImage, sniffVideo } from '../storage/storage';
+import { OrderAlertsService } from './alerts';
 import { PHOTO_UPLOAD, Upload, deliverBody } from './rider.controller';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -22,7 +24,12 @@ const when = z.string().datetime({ offset: true }).nullable().optional();
 const password = z.string().min(10).max(200);
 
 const riderBody = z.strictObject({ name: text(80), email: z.string().email().max(200), phone: phoneSchema.optional(), password });
+const charges = z.array(z.strictObject({ name: text(40), amountPaise: paise })).max(10);
 const accountPatch = z.strictObject({ active: z.boolean().optional(), password: password.optional(), name: text(80).optional() });
+/** The first picture of product p, as its storage key. */
+const PRODUCT_IMAGE = `(SELECT m.storage_key FROM product_images pi JOIN media_assets m ON m.id=pi.media_id WHERE pi.product_id=p.id ORDER BY pi.sort_order LIMIT 1) AS image`;
+/** When today and this month began in the shop's time zone, $1. */
+const SINCE = `(SELECT date_trunc('day', now() AT TIME ZONE $1) AT TIME ZONE $1 AS today, date_trunc('month', now() AT TIME ZONE $1) AT TIME ZONE $1 AS month)`;
 const variantBody = z.strictObject({ label: text(60), stockUsage: z.number().int().min(1), pricePaise: paise, mrpPaise: paise, sortOrder: z.number().int().optional() });
 const productBody = z.strictObject({
   slug, name: text(120), localName: z.string().trim().max(120).default(''), categorySlug: slug, subcategorySlug: slug,
@@ -51,7 +58,7 @@ const bannerBody = z.strictObject({
   imageId: uuid, videoId: uuid.nullable().optional(), categorySlug: slug.nullable().optional(), placement: z.enum(['home', 'deals', 'both']).default('both'),
   tone: z.enum(['brand', 'sun', 'leaf']), sortOrder: z.number().int().default(0), active: z.boolean().default(true), startsAt: when, endsAt: when,
 });
-const policyBody = z.strictObject({ deliveryFeePaise: paise, freeDeliveryMinPaise: paise, addItemsWindowMinutes: z.number().int().min(1).max(240) });
+const policyBody = z.strictObject({ deliveryFeePaise: paise, freeDeliveryMinPaise: paise, addItemsWindowMinutes: z.number().int().min(1).max(240), handlingFeePaise: paise.default(0), extraCharges: charges.default([]) });
 
 /** Builds "col = $n" pairs for the fields actually sent, from a fixed column map (never from client-supplied names). */
 export function setClause(map: Record<string, [string, unknown]>, start: number) {
@@ -76,6 +83,7 @@ export function writeAudit(q: Queryable, actor: Actor, action: string, entityTyp
 @Roles('super_admin')
 export class AdminController {
   constructor(private readonly db: Db, private readonly orders: OrdersService, private readonly catalogue: CatalogueService,
+    private readonly razorpay: RazorpayService, private readonly alerts: OrderAlertsService,
     @Inject(STORAGE) private readonly storage: Storage, @Inject(CONFIG) private readonly config: Config) {}
 
   private audit(q: Queryable, actor: Actor, action: string, entityType: string, entityId: string | null, changes: Record<string, unknown> = {}) {
@@ -93,7 +101,11 @@ export class AdminController {
          FROM orders`, [this.config.timezone]);
     const s = await this.db.one(
       `SELECT (SELECT count(*)::int FROM low_stock_alerts WHERE resolved_at IS NULL) AS "openLowStockAlerts",
-              (SELECT count(*)::int FROM refunds WHERE status='pending') AS "pendingRefunds"`);
+              (SELECT count(*)::int FROM refunds WHERE status='pending') AS "pendingRefunds",
+              (SELECT count(*)::int FROM order_alerts WHERE resolved_at IS NULL) AS "openOrderAlerts",
+              -- The app reports in once a minute while it is open.
+              (SELECT count(*)::int FROM accounts a WHERE a.active AND a.last_seen_at > now() - interval '2 minutes'
+                  AND EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=a.id AND r.role_code='customer')) AS "customersLive"`);
     return { orders: o, ...s };
   }
 
@@ -113,7 +125,7 @@ export class AdminController {
   @Post('orders/:id/assign') @HttpCode(200)
   async assign(@CurrentActor() a: Actor, @Param('id') id: string, @Body() body: unknown) {
     const b = parse(z.strictObject({ riderId: uuid }), body);
-    await this.orders.assignRider(idParam(id), b.riderId, a.id);
+    await this.orders.assignRider(idParam(id), b.riderId, { id: a.id, view: 'admin' });
     await this.audit(this.db, a, 'order.assign_rider', 'order', id, b);
     return this.order(a, id);
   }
@@ -121,12 +133,6 @@ export class AdminController {
   @Post('orders/:id/pack') @HttpCode(200)
   async pack(@CurrentActor() a: Actor, @Param('id') id: string) {
     await this.orders.markPacked(idParam(id), a.id);
-    return this.order(a, id);
-  }
-
-  @Post('orders/:id/dispatch') @HttpCode(200)
-  async dispatch(@CurrentActor() a: Actor, @Param('id') id: string) {
-    await this.orders.markOutForDelivery(idParam(id), { id: a.id, view: 'admin' });
     return this.order(a, id);
   }
 
@@ -138,9 +144,12 @@ export class AdminController {
 
   @Post('orders/:id/cancel') @HttpCode(200)
   async cancel(@CurrentActor() a: Actor, @Param('id') id: string, @Body() body: unknown) {
-    const b = parse(z.strictObject({ note: z.string().trim().max(300).optional() }), body);
-    await this.orders.cancel(idParam(id), { id: a.id, view: 'admin' }, b.note);
+    const b = parse(z.strictObject({ note: z.string().trim().max(300).optional(), deductions: charges.default([]) }), body);
+    await this.orders.cancel(idParam(id), { id: a.id, view: 'admin' }, b);
     await this.audit(this.db, a, 'order.cancel', 'order', id, b);
+    // The order is cancelled either way; a refund Razorpay did not take now stays on the Refunds page to send again.
+    const pending = (await this.db.query<{ id: string }>(`SELECT r.id FROM refunds r JOIN payments p ON p.id=r.payment_id WHERE p.order_id=$1 AND r.status='pending'`, [id])).rows;
+    for (const r of pending) await this.razorpay.sendRefund(r.id).catch(() => undefined);
     return this.order(a, id);
   }
 
@@ -151,18 +160,66 @@ export class AdminController {
     sendFile(p.stream, res);
   }
 
-  // ----- riders, staff and customers -----
+  // ----- alerts from packers and the 10-minute rider timer -----
+  @Get('order-alerts')
+  orderAlerts() {
+    return this.alerts.open();
+  }
+
+  @Post('order-alerts/:id/resolve') @HttpCode(204)
+  async resolveAlert(@CurrentActor() a: Actor, @Param('id') id: string) {
+    await this.alerts.resolve(idParam(id), a.id);
+  }
+
+  // ----- riders, packers, staff and customers -----
+  /** One staff member with the orders they finished: packed by a packer, delivered by a rider. $1 is the time zone. */
+  private readonly STAFF = `
+    SELECT a.id, a.display_name AS name, a.email, a.phone_e164 AS phone, a.active, a.created_at AS "joinedAt",
+           (SELECT array_agg(r.role_code ORDER BY r.role_code) FROM account_roles r WHERE r.account_id=a.id) AS roles,
+           (SELECT count(*)::int FROM rider_assignments ra JOIN orders o ON o.id=ra.order_id
+             WHERE ra.rider_id=a.id AND ra.ended_at IS NULL AND o.status IN ('placed','packed','out_for_delivery')) AS "activeOrders",
+           p.packed, d.delivered
+      FROM accounts a
+      CROSS JOIN LATERAL (SELECT json_build_object('today', count(*) FILTER (WHERE h.changed_at >= t.today), 'month', count(*) FILTER (WHERE h.changed_at >= t.month),
+                                 'total', count(*), 'reachedCustomer', count(*) FILTER (WHERE o.status='delivered')) AS packed
+                            FROM order_status_history h JOIN orders o ON o.id=h.order_id, ${SINCE} t WHERE h.changed_by=a.id AND h.to_status='packed') p
+      CROSS JOIN LATERAL (SELECT json_build_object('today', count(*) FILTER (WHERE dp.delivered_at >= t.today), 'month', count(*) FILTER (WHERE dp.delivered_at >= t.month),
+                                 'total', count(*)) AS delivered
+                            FROM delivery_proofs dp, ${SINCE} t WHERE dp.rider_id=a.id) d
+     WHERE EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=a.id AND r.role_code IN ('super_admin','rider','packer'))`;
+
   @Get('staff')
   async staff() {
-    return (await this.db.query(
-      `SELECT a.id, a.display_name AS name, a.email, a.phone_e164 AS phone, a.active, array_agg(r.role_code ORDER BY r.role_code) AS roles,
-              (SELECT count(*)::int FROM rider_assignments ra JOIN orders o ON o.id=ra.order_id
-                WHERE ra.rider_id=a.id AND ra.ended_at IS NULL AND o.status IN ('placed','packed','out_for_delivery')) AS "activeOrders"
-         FROM accounts a JOIN account_roles r ON r.account_id=a.id WHERE r.role_code IN ('super_admin','rider') GROUP BY a.id ORDER BY a.display_name`)).rows;
+    return (await this.db.query(`${this.STAFF} ORDER BY a.display_name`, [this.config.timezone])).rows;
+  }
+
+  @Get('staff/:id')
+  async staffMember(@Param('id') id: string) {
+    const person = await this.db.one(`${this.STAFF} AND a.id=$2`, [this.config.timezone, idParam(id)]);
+    if (!person) throw notFound('Staff member not found.');
+    // The orders they finished and, for a rider, the ones they hold now; newest first.
+    const orders = (await this.db.query(
+      `SELECT o.id, o.order_number::text AS number, o.status, w.at FROM (
+         SELECT h.order_id, h.changed_at AS at FROM order_status_history h WHERE h.changed_by=$1 AND h.to_status='packed'
+           AND EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=$1 AND r.role_code='packer')
+         UNION ALL
+         SELECT ra.order_id, COALESCE(dp.delivered_at, ra.assigned_at) FROM rider_assignments ra
+           LEFT JOIN delivery_proofs dp ON dp.assignment_id=ra.id WHERE ra.rider_id=$1 AND ra.ended_at IS NULL
+       ) w JOIN orders o ON o.id=w.order_id WHERE o.status <> 'cancelled' ORDER BY w.at DESC LIMIT 50`, [id])).rows;
+    return { ...person, orders };
   }
 
   @Post('riders')
-  async createRider(@CurrentActor() a: Actor, @Body() body: unknown) {
+  createRider(@CurrentActor() a: Actor, @Body() body: unknown) {
+    return this.createStaff(a, 'rider', body);
+  }
+
+  @Post('packers')
+  createPacker(@CurrentActor() a: Actor, @Body() body: unknown) {
+    return this.createStaff(a, 'packer', body);
+  }
+
+  private async createStaff(a: Actor, role: 'rider' | 'packer', body: unknown) {
     const b = parse(riderBody, body);
     const hash = await hashPassword(b.password);
     try {
@@ -170,10 +227,10 @@ export class AdminController {
         const acc = (await tx.query<{ id: string }>(
           `INSERT INTO accounts(email, phone_e164, display_name, password_hash) VALUES ($1,$2,$3,$4) RETURNING id`,
           [b.email.toLowerCase(), b.phone ? normalisePhone(b.phone) : null, b.name, hash])).rows[0]!;
-        // This endpoint can only ever grant the rider role; Super Admins are created from the server command line.
-        await tx.query(`INSERT INTO account_roles(account_id, role_code, granted_by) VALUES ($1,'rider',$2)`, [acc.id, a.id]);
-        await this.audit(tx, a, 'rider.create', 'account', acc.id, { email: b.email.toLowerCase(), name: b.name });
-        return { id: acc.id, name: b.name, email: b.email.toLowerCase(), roles: ['rider'], active: true };
+        // Only the rider or packer role can ever be granted here; Super Admins are created from the server command line.
+        await tx.query(`INSERT INTO account_roles(account_id, role_code, granted_by) VALUES ($1,$3,$2)`, [acc.id, a.id, role]);
+        await this.audit(tx, a, `${role}.create`, 'account', acc.id, { email: b.email.toLowerCase(), name: b.name });
+        return { id: acc.id, name: b.name, email: b.email.toLowerCase(), roles: [role], active: true };
       });
     } catch (e) {
       if (isUniqueViolation(e)) throw conflict('account_exists', 'An account with this email or phone already exists.');
@@ -215,15 +272,18 @@ export class AdminController {
   }
 
   // ----- stock -----
+  /** The product's first picture as a full address, or null. */
+  private readonly withImage = <T extends { image?: string | null }>(p: T) => ({ ...p, image: this.catalogue.url(p.image) });
+
   @Get('inventory')
   async inventory(@Query() query: unknown) {
     const f = parse(z.strictObject({ low: z.enum(['true', 'false']).optional(), ...page }), query);
     return (await this.db.query(
       `SELECT p.id AS "productId", p.slug, p.name, p.active, l.stock_unit AS unit, l.on_hand AS "onHand", l.reserved, l.available,
-              l.low_stock_limit AS "lowStockLimit", l.is_low_stock AS "isLowStock"
+              l.low_stock_limit AS "lowStockLimit", l.is_low_stock AS "isLowStock", ${PRODUCT_IMAGE}
          FROM inventory_levels l JOIN products p ON p.id=l.product_id
         WHERE ($1::boolean IS NULL OR l.is_low_stock = $1) ORDER BY l.is_low_stock DESC, p.name LIMIT $2 OFFSET $3`,
-      [f.low === undefined ? null : f.low === 'true', f.limit, f.offset])).rows;
+      [f.low === undefined ? null : f.low === 'true', f.limit, f.offset])).rows.map(this.withImage);
   }
 
   /** Restock (positive) or correction (negative), in the product's stock unit: grams, millilitres or pieces. */
@@ -250,14 +310,14 @@ export class AdminController {
   }
 
   @Get('stock-alerts')
-  async alerts(@Query() query: unknown) {
+  async stockAlerts(@Query() query: unknown) {
     const f = parse(z.strictObject({ open: z.enum(['true', 'false']).default('true'), ...page }), query);
     return (await this.db.query(
       `SELECT al.id, al.product_id AS "productId", p.name, p.stock_unit AS unit, al.available_at_trigger AS "availableAtTrigger",
-              al.threshold_at_trigger AS "limitAtTrigger", al.triggered_at AS "triggeredAt", al.acknowledged_at AS "acknowledgedAt", al.resolved_at AS "resolvedAt"
+              al.threshold_at_trigger AS "limitAtTrigger", al.triggered_at AS "triggeredAt", al.acknowledged_at AS "acknowledgedAt", al.resolved_at AS "resolvedAt", ${PRODUCT_IMAGE}
          FROM low_stock_alerts al JOIN products p ON p.id=al.product_id
         WHERE ($1 AND al.resolved_at IS NULL) OR (NOT $1 AND al.resolved_at IS NOT NULL) ORDER BY al.triggered_at DESC LIMIT $2 OFFSET $3`,
-      [f.open === 'true', f.limit, f.offset])).rows;
+      [f.open === 'true', f.limit, f.offset])).rows.map(this.withImage);
   }
 
   @Post('stock-alerts/:id/acknowledge') @HttpCode(204)
@@ -287,12 +347,12 @@ export class AdminController {
     const f = parse(z.strictObject({ q: z.string().trim().max(60).optional(), ...page }), query);
     return (await this.db.query(
       `SELECT p.id, p.slug, p.name, p.local_name AS "localName", p.active, c.slug AS category, s.slug AS subcategory, p.stock_unit AS "stockUnit",
-              p.low_stock_limit AS "lowStockLimit", p.sort_order AS "sortOrder", l.available, l.is_low_stock AS "isLowStock",
+              p.low_stock_limit AS "lowStockLimit", p.sort_order AS "sortOrder", l.available, l.is_low_stock AS "isLowStock", ${PRODUCT_IMAGE},
               (SELECT json_agg(json_build_object('id', v.id, 'label', v.label, 'stockUsage', v.stock_usage, 'pricePaise', v.price_paise,
                        'mrpPaise', v.mrp_paise, 'active', v.active) ORDER BY v.sort_order, v.price_paise) FROM product_variants v WHERE v.product_id=p.id) AS variants
          FROM products p JOIN categories c ON c.id=p.category_id JOIN subcategories s ON s.id=p.subcategory_id LEFT JOIN inventory_levels l ON l.product_id=p.id
         WHERE ($1::text IS NULL OR p.name ILIKE '%' || $1 || '%' OR p.local_name ILIKE '%' || $1 || '%')
-        ORDER BY c.sort_order, p.sort_order, p.name LIMIT $2 OFFSET $3`, [f.q?.replace(/[%_\\]/g, '') || null, f.limit, f.offset])).rows;
+        ORDER BY c.sort_order, p.sort_order, p.name LIMIT $2 OFFSET $3`, [f.q?.replace(/[%_\\]/g, '') || null, f.limit, f.offset])).rows.map(this.withImage);
   }
 
   @Post('products')
@@ -523,8 +583,8 @@ export class AdminController {
   async setPricing(@CurrentActor() a: Actor, @Body() body: unknown) {
     const b = parse(policyBody, body);
     const p = await this.db.one<{ id: string }>(
-      `INSERT INTO pricing_policies(effective_from, delivery_fee_paise, free_delivery_min_paise, add_items_window_minutes, created_by)
-       VALUES (clock_timestamp(), $1,$2,$3,$4) RETURNING id`, [b.deliveryFeePaise, b.freeDeliveryMinPaise, b.addItemsWindowMinutes, a.id]);
+      `INSERT INTO pricing_policies(effective_from, delivery_fee_paise, free_delivery_min_paise, add_items_window_minutes, created_by, handling_fee_paise, extra_charges)
+       VALUES (clock_timestamp(), $1,$2,$3,$4,$5,$6) RETURNING id`, [b.deliveryFeePaise, b.freeDeliveryMinPaise, b.addItemsWindowMinutes, a.id, b.handlingFeePaise, JSON.stringify(b.extraCharges)]);
     await this.audit(this.db, a, 'pricing.update', 'pricing_policy', p!.id, b);
     return this.catalogue.appConfig();
   }
@@ -535,6 +595,11 @@ export class AdminController {
     const schemas = {
       popular_searches: z.strictObject({ value: z.array(text(40)).max(12) }),
       support: z.strictObject({ value: z.strictObject({ hours: text(60), phone: z.string().max(20).nullable(), email: z.string().email().nullable() }) }),
+      // Where order alerts go on WhatsApp; null switches it off.
+      admin_alerts: z.strictObject({ value: z.strictObject({ whatsapp: phoneSchema.transform(normalisePhone).nullable() }) }),
+      // Charges offered when the Super Admin cancels a paid order; each can still be changed or removed there.
+      refund_deductions: z.strictObject({ value: charges }),
+      delivery_terms: z.strictObject({ value: z.string().trim().max(5000) }),
     } as const;
     if (!(key in schemas)) throw notFound('Unknown setting.');
     const b = parse(schemas[key as keyof typeof schemas], body);
@@ -560,16 +625,25 @@ export class AdminController {
   @Get('refunds')
   async refunds() {
     return (await this.db.query(
-      `SELECT r.id, r.amount_paise AS "amountPaise", r.reason, r.status, r.created_at AS "createdAt", o.id AS "orderId", 'RC' || o.order_number AS "orderNumber", p.method
+      `SELECT r.id, r.amount_paise AS "amountPaise", r.reason, r.status, r.created_at AS "createdAt", o.id AS "orderId", (p.provider='razorpay' AND p.provider_payment_id IS NOT NULL) AS "canSend", o.order_number::text AS "orderNumber", p.method
          FROM refunds r JOIN payments p ON p.id=r.payment_id JOIN orders o ON o.id=p.order_id ORDER BY r.created_at DESC LIMIT 200`)).rows;
   }
 
+  /** Sends the money back through Razorpay. */
+  @Post('refunds/:id/send') @HttpCode(200)
+  async sendRefund(@CurrentActor() a: Actor, @Param('id') id: string) {
+    await this.razorpay.sendRefund(idParam(id));
+    await this.audit(this.db, a, 'refund.send', 'refund', id);
+    return { id, status: 'succeeded' };
+  }
+
+  /** Records a refund that was already paid some other way, for example by hand in the Razorpay dashboard. */
   @Post('refunds/:id/settle') @HttpCode(200)
   async settle(@CurrentActor() a: Actor, @Param('id') id: string) {
     await this.db.tx(async (tx) => {
-      const r = await tx.one<{ payment_id: string }>(`UPDATE refunds SET status='succeeded' WHERE id=$1 AND status='pending' RETURNING payment_id`, [idParam(id)]);
+      const r = await tx.one(`SELECT 1 FROM refunds WHERE id=$1 AND status IN ('pending','failed') AND (sending_until IS NULL OR sending_until < now()) FOR UPDATE`, [idParam(id)]);
       if (!r) throw notFound('No pending refund with this id.');
-      await tx.query(`UPDATE payments SET status='refunded', updated_at=now() WHERE id=$1`, [r.payment_id]);
+      await this.razorpay.finishRefund(tx, id, null);
       await this.audit(tx, a, 'refund.settle', 'refund', id);
     });
     return { id, status: 'succeeded' };

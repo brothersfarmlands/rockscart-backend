@@ -1,0 +1,122 @@
+# A private test copy of the server and staff sites, with its own empty database and pretend payments.
+# It shares nothing with the live shop. Create it in Render as a Blueprint with this file as the blueprint path;
+# delete the Blueprint's services and database to remove it. Render deletes free databases after about 30 days.
+# It starts with six sample orders and is topped up each time it wakes.
+# Logins: info@brothersfarmlands.com (admin), packer@test.rockscart.com and rider1..3@test.rockscart.com.
+# All use the password that Render makes for TEST_STAFF_PASSWORD in the group "rockscart-test-login".
+databases:
+  - name: rockscart-test-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+
+envVarGroups:
+  - name: rockscart-test-login
+    envVars:
+      - key: TEST_STAFF_PASSWORD
+        generateValue: true
+
+services:
+  - type: web
+    name: rockscart-test-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: claude/project-thread-b0p9ui
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: BOOTSTRAP_ADMIN_PASSWORD="$TEST_STAFF_PASSWORD" node dist/cli/release.js && node dist/cli/test-copy.js && node dist/main.js
+    healthCheckPath: /v1/health
+    envVars:
+      - fromGroup: rockscart-test-login
+      - key: NODE_ENV
+        value: development
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rockscart-test-db
+          property: connectionString
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_SECRET
+        generateValue: true
+      - key: OTP_EXPOSE_DEV_CODE
+        value: "true"
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        value: info@brothersfarmlands.com
+      - key: SEED_DEMO_STOCK
+        value: "true"
+      - key: ONLINE_PAYMENTS
+        value: demo
+      - key: CORS_ORIGINS
+        value: https://rockscart-test-admin.onrender.com,https://rockscart-test-packer.onrender.com,https://rockscart-test-rider.onrender.com,https://rockscart-test-shop.onrender.com
+      - key: PUBLIC_MEDIA_BASE_URL
+        value: https://rockscart-test-api.onrender.com/media
+
+  # The customer app, opened in a browser. Sign in with any mobile number: the code fills in by itself and no SMS is sent.
+  - type: web
+    name: rockscart-test-shop
+    runtime: static
+    repo: https://github.com/brothersfarmlands/rockscart-app
+    branch: claude/project-thread-b0p9ui
+    buildCommand: git clone --depth 1 -b 3.50.3 https://github.com/flutter/flutter.git "$HOME/flutter" && "$HOME/flutter/bin/flutter" build web --release --dart-define=API_URL=https://rockscart-test-api.onrender.com
+    staticPublishPath: build/web
+
+  - type: web
+    name: rockscart-test-admin
+    runtime: static
+    repo: https://github.com/brothersfarmlands/rockscart-frontend
+    branch: claude/project-thread-b0p9ui
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        value: https://rockscart-test-api.onrender.com
+      - key: VITE_PORTAL
+        value: admin
+      - key: VITE_PORTAL_URL
+        value: https://rockscart-test-*.onrender.com
+
+  - type: web
+    name: rockscart-test-packer
+    runtime: static
+    repo: https://github.com/brothersfarmlands/rockscart-frontend
+    branch: claude/project-thread-b0p9ui
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        value: https://rockscart-test-api.onrender.com
+      - key: VITE_PORTAL
+        value: packer
+      - key: VITE_PORTAL_URL
+        value: https://rockscart-test-*.onrender.com
+
+  - type: web
+    name: rockscart-test-rider
+    runtime: static
+    repo: https://github.com/brothersfarmlands/rockscart-frontend
+    branch: claude/project-thread-b0p9ui
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        value: https://rockscart-test-api.onrender.com
+      - key: VITE_PORTAL
+        value: rider
+      - key: VITE_PORTAL_URL
+        value: https://rockscart-test-*.onrender.com

@@ -16,6 +16,9 @@ const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_PASSWORD_FAILURES = 5;
 
+export type Portal = 'admin' | 'packer' | 'rider';
+const PORTAL_ROLE: Record<Portal, Role> = { admin: 'super_admin', packer: 'packer', rider: 'rider' };
+
 export interface Tokens { accessToken: string; refreshToken: string; expiresInSeconds: number }
 export interface Profile { id: string; phone: string | null; email: string | null; name: string; roles: Role[] }
 
@@ -177,12 +180,12 @@ export class AuthService {
     return this.profile(accountId);
   }
 
-  async staffLogin(emailRaw: string, password: string) {
+  async staffLogin(emailRaw: string, password: string, portal?: Portal) {
     const email = emailRaw.trim().toLowerCase();
     const acc = await this.db.one<{ id: string; password_hash: string | null; active: boolean; locked: boolean }>(
       `SELECT a.id, a.password_hash, a.active, (a.locked_until IS NOT NULL AND a.locked_until > now()) AS locked
          FROM accounts a WHERE a.email=$1
-          AND EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=a.id AND r.role_code IN ('super_admin','rider'))`, [email]);
+          AND EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=a.id AND r.role_code IN ('super_admin','rider','packer'))`, [email]);
     if (acc?.locked) throw new ApiError(429, 'account_locked', 'Too many wrong passwords. Please try again in 15 minutes.');
     // An unknown email still costs one hash check, so response time does not reveal which emails exist.
     this.dummyHash ??= hashPassword(randomBytes(16).toString('hex'));
@@ -197,7 +200,13 @@ export class AuthService {
       throw unauthorized('Incorrect email or password.');
     }
     await this.db.query(`UPDATE accounts SET failed_logins=0, locked_until=NULL WHERE id=$1`, [acc.id]);
-    return { ...(await this.issue(this.db, acc.id)), profile: await this.profile(acc.id) };
+    const profile = await this.profile(acc.id);
+    // Each staff website takes only its own kind of login. Said only after the right password, so it reveals nothing.
+    if (portal && !profile.roles.includes(PORTAL_ROLE[portal])) {
+      const own = (Object.keys(PORTAL_ROLE) as Portal[]).find((p) => profile.roles.includes(PORTAL_ROLE[p]));
+      throw new ApiError(403, 'wrong_portal', `This login does not work here. Please use the ${own} website.`, { portal: own });
+    }
+    return { ...(await this.issue(this.db, acc.id)), profile };
   }
 
   async refresh(refreshToken: string): Promise<Tokens> {

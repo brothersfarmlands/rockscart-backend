@@ -31,9 +31,15 @@ export class RiderController {
     return this.orders.getOne({ view: 'rider', orderId: idParam(id), actorId: a.id });
   }
 
+  @Post(':id/accept') @HttpCode(200)
+  async accept(@CurrentActor() a: Actor, @Param('id') id: string) {
+    await this.orders.accept(idParam(id), a.id);
+    return this.orders.getOne({ view: 'rider', orderId: id, actorId: a.id });
+  }
+
   @Post(':id/start') @HttpCode(200)
   async start(@CurrentActor() a: Actor, @Param('id') id: string) {
-    await this.orders.markOutForDelivery(idParam(id), { id: a.id, view: 'rider' });
+    await this.orders.markOutForDelivery(idParam(id), a.id);
     return this.orders.getOne({ view: 'rider', orderId: id, actorId: a.id });
   }
 

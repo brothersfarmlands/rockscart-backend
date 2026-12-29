@@ -23,3 +23,7 @@ On Meta's free test number, messages reach only the (up to 5) recipient numbers 
 ## Relay webhook (any provider)
 
 Alternatively set `WHATSAPP_WEBHOOK_URL` (and optionally `WHATSAPP_WEBHOOK_TOKEN`): each message is POSTed as `{ channel, to, template, title, body, data }`. The Cloud API settings win when both are set.
+
+## Alerts to the Super Admin
+
+"Item not available" and "no rider yet" go to the number under Admin → Settings (setting `admin_alerts`). Until a provider above is connected, the packer's button opens WhatsApp with the message already written; without a number, alerts show only on the admin website.

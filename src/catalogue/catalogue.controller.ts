@@ -26,6 +26,11 @@ export class CatalogueController {
     return this.catalogue.appConfig();
   }
 
+  @Public() @Get('delivery-areas')
+  deliveryAreas() {
+    return this.catalogue.deliveryAreas();
+  }
+
   @Public() @Get('categories')
   categories() {
     return this.catalogue.categories();

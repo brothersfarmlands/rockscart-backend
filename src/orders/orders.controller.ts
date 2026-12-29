@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Actor, CurrentActor, Roles, badRequest, idParam, parse, uuid } from '../common/http';
+import { Actor, CurrentActor, Roles, badRequest, forbidden, idParam, parse, uuid } from '../common/http';
 import { OrdersService } from './orders.service';
 
 const items = z.array(z.strictObject({ variantId: uuid, quantity: z.number().int().min(1).max(50) })).min(1).max(60);
@@ -50,9 +50,9 @@ export class OrdersController {
     return this.orders.addItems(a.id, idParam(id), parse(addBody, body), idempotencyKey(key));
   }
 
-  @Post(':id/cancel') @HttpCode(200)
-  async cancel(@CurrentActor() a: Actor, @Param('id') id: string) {
-    await this.orders.cancel(idParam(id), { id: a.id, view: 'customer' });
-    return this.orders.getOne({ view: 'customer', orderId: id, actorId: a.id });
+  /** Kept so that an older app gets a clear answer: only the Super Admin cancels orders. */
+  @Post(':id/cancel')
+  cancel(): never {
+    throw forbidden('To cancel an order, please contact support.');
   }
 }

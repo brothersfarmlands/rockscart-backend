@@ -94,7 +94,7 @@ test('config, banners and coupons match the app', async () => {
   assert.equal(cfg.body.deliveryFeePaise, 2500);
   assert.equal(cfg.body.freeDeliveryMinPaise, 19900);
   assert.equal(cfg.body.addItemsWindowMinutes, 30);
-  assert.deepEqual(cfg.body.paymentMethods, ['cod']);
+  assert.deepEqual(cfg.body.paymentMethods, ['upi', 'card']);
   assert.deepEqual(cfg.body.popularSearches, ['Tomato', 'Onion', 'Mango', 'Toor Dal', 'Banana', 'Rajma']);
   const banners = await c.api.get('/v1/banners?placement=home');
   assert.equal(banners.body.length, 5);
@@ -127,7 +127,7 @@ test('addresses: first is default, only one default, each customer sees only the
   assert.equal(list1.body[0].isDefault, true);
   assert.equal(list1.body[0].phone, '+919812345678');
   const second = await c.api.post('/v1/me/addresses').set(bearer(a.token)).send({
-    label: 'Work', recipientName: 'Asha', phone: '9812345678', house: '4th floor', street: 'Tonk Road', city: 'Jaipur', state: 'Rajasthan', pincode: '302015', isDefault: true });
+    label: 'Work', recipientName: 'Asha', phone: '9812345678', house: '4th floor', societyId: await c.society('KLJ Greens'), isDefault: true });
   assert.equal(second.status, 201);
   const list2 = await c.api.get('/v1/me/addresses').set(bearer(a.token));
   assert.deepEqual(list2.body.map((x: any) => [x.label, x.isDefault]), [['Work', true], ['Home', false]]);
@@ -169,12 +169,12 @@ test('an order below ₹199 pays ₹25 delivery; the server ignores any price th
   assert.equal(tampered.status, 400, 'unknown fields such as a price are rejected');
   const o = await c.order(u.token, [{ variantId: piece, quantity: 50 }]);
   assert.equal(o.status, 201, JSON.stringify(o.body));
-  assert.match(o.body.number, /^RC1\d{4}$/);
-  assert.deepEqual(o.body.bill, { subtotalPaise: 5000, deliveryFeePaise: 2500, discountPaise: 0, totalPaise: 7500, couponCode: null });
+  assert.match(o.body.number, /^1\d\d$/);
+  assert.deepEqual(o.body.bill, { subtotalPaise: 5000, deliveryFeePaise: 2500, charges: [], discountPaise: 0, totalPaise: 7500, couponCode: null });
   assert.equal(o.body.status, 'placed');
   assert.equal(o.body.canAddItems, true);
-  assert.equal(o.body.dueOnDeliveryPaise, 7500);
-  assert.equal(o.body.address.city, 'Jaipur');
+  assert.equal(o.body.dueOnDeliveryPaise, 0, 'prepaid');
+  assert.deepEqual([o.body.address.street, o.body.address.city, o.body.address.sector], ['RPS Savana, Sector 88', 'Faridabad', 'Sector 88']);
   assert.equal(o.body.items[0].name, 'Test Box');
   const after = await stock(testProductId);
   assert.deepEqual([after.on_hand, after.reserved - before.reserved], [before.on_hand, 50], 'stock is reserved, not yet removed');
@@ -222,20 +222,20 @@ test('a repeated checkout request never creates a second order', async () => {
   const u = await c.customer('9100000010');
   const addressId = await c.address(u.token);
   const key = randomBytes(8).toString('hex');
-  const send = () => c.api.post('/v1/orders').set(bearer(u.token)).set('idempotency-key', key).send({ items: [{ variantId: piece, quantity: 5 }], addressId, paymentMethod: 'cod' });
+  const send = () => c.api.post('/v1/orders').set(bearer(u.token)).set('idempotency-key', key).send({ items: [{ variantId: piece, quantity: 5 }], addressId, paymentMethod: 'upi' });
   const [a, b, d] = await Promise.all([send(), send(), send()]);
   assert.deepEqual([a.status, b.status, d.status], [201, 201, 201]);
   assert.equal(new Set([a.body.id, b.body.id, d.body.id]).size, 1);
   assert.equal((await c.api.get('/v1/orders').set(bearer(u.token))).body.length, 1);
-  const missing = await c.api.post('/v1/orders').set(bearer(u.token)).send({ items: [{ variantId: piece, quantity: 5 }], addressId, paymentMethod: 'cod' });
+  const missing = await c.api.post('/v1/orders').set(bearer(u.token)).send({ items: [{ variantId: piece, quantity: 5 }], addressId, paymentMethod: 'upi' });
   assert.equal(missing.body.error.code, 'idempotency_key_required');
 });
 
-test('online payment and someone else\'s address are refused', async () => {
+test('cash on delivery and someone else\'s address are refused', async () => {
   const u = await c.customer('9100000011');
   const other = await c.customer('9100000012');
   const otherAddress = await c.address(other.token);
-  assert.equal((await c.order(u.token, [{ variantId: piece, quantity: 1 }], { paymentMethod: 'upi' })).body.error.code, 'payment_method_unavailable');
+  assert.equal((await c.order(u.token, [{ variantId: piece, quantity: 1 }], { paymentMethod: 'cod' })).body.error.code, 'payment_method_unavailable');
   assert.equal((await c.order(u.token, [{ variantId: piece, quantity: 1 }], { addressId: otherAddress })).body.error.code, 'address_invalid');
 });
 
@@ -246,6 +246,12 @@ test('two customers cannot both buy the last pack', async () => {
   const big = await c.variant('last-one', '500 g');
   const shown = (await c.api.get('/v1/products/last-one')).body.variants.map((v: any) => [v.label, v.maxQuantity]);
   assert.deepEqual(shown, [['500 g', 1], ['250 g', 2]], 'pack sizes share one stock: 500 g left is two 250 g packs or one 500 g pack');
+  const seen = (await c.api.get('/v1/products/last-one')).body;
+  assert.deepEqual([seen.available, seen.variants.map((v: any) => v.stockUsage)], [500, [500, 250]]);
+  const greedy = await c.customer('9100000099'); await c.address(greedy.token);
+  const half = await c.variant('last-one', '250 g');
+  const mixed = await c.order(greedy.token, [{ variantId: big, quantity: 1 }, { variantId: half, quantity: 1 }]);
+  assert.equal(mixed.body.error.code, 'insufficient_stock', 'pack sizes together may not pass the stock');
   const a = await c.customer('9100000013'); const b = await c.customer('9100000014');
   await c.address(a.token); await c.address(b.token);
   const [ra, rb] = await Promise.all([c.order(a.token, [{ variantId: big, quantity: 1 }]), c.order(b.token, [{ variantId: big, quantity: 1 }])]);
@@ -270,23 +276,22 @@ test('items can be added within 30 minutes at no extra delivery fee, and not aft
   const withCoupon = await c.api.post('/v1/orders/quote').set(bearer(u.token)).send({ items: [{ variantId: piece, quantity: 18 }], addToOrderId: o.body.id, couponCode: 'ROCKS10' });
   assert.equal(withCoupon.body.error.code, 'coupon_not_allowed');
   const key = randomBytes(8).toString('hex');
-  const add = () => c.api.post(`/v1/orders/${o.body.id}/additions`).set(bearer(u.token)).set('idempotency-key', key).send({ items: [{ variantId: piece, quantity: 18 }], paymentMethod: 'cod' });
+  const add = () => c.api.post(`/v1/orders/${o.body.id}/additions`).set(bearer(u.token)).set('idempotency-key', key).send({ items: [{ variantId: piece, quantity: 18 }], paymentMethod: 'upi' });
   const added = await add();
   assert.equal(added.status, 201, JSON.stringify(added.body));
-  assert.deepEqual(added.body.bill, { subtotalPaise: 6300, deliveryFeePaise: 2500, discountPaise: 0, totalPaise: 8800, couponCode: null });
+  assert.deepEqual(added.body.bill, { subtotalPaise: 6300, deliveryFeePaise: 2500, charges: [], discountPaise: 0, totalPaise: 8800, couponCode: null });
   assert.deepEqual(added.body.items.map((i: any) => [i.quantity, i.addedLater]), [[45, false], [18, true]]);
-  assert.equal(added.body.dueOnDeliveryPaise, 8800);
   assert.equal((await add()).body.bill.totalPaise, 8800, 'the same request twice adds the items once');
   // a stranger cannot add to this order
   const other = await c.customer('9100000016');
-  const foreign = await c.api.post(`/v1/orders/${o.body.id}/additions`).set(bearer(other.token)).set('idempotency-key', 'abcdefgh1').send({ items: [{ variantId: piece, quantity: 1 }], paymentMethod: 'cod' });
+  const foreign = await c.api.post(`/v1/orders/${o.body.id}/additions`).set(bearer(other.token)).set('idempotency-key', 'abcdefgh1').send({ items: [{ variantId: piece, quantity: 1 }], paymentMethod: 'upi' });
   assert.equal(foreign.status, 404);
   // one second before the end is still allowed; at the end it is closed
   await c.owner.query(`UPDATE orders SET placed_at = now() - interval '29 minutes 59 seconds', add_items_until = now() + interval '1 second' WHERE id=$1`, [o.body.id]);
   assert.equal((await c.api.get(`/v1/orders/${o.body.id}`).set(bearer(u.token))).body.canAddItems, true);
   await c.owner.query(`UPDATE orders SET placed_at = now() - interval '30 minutes', add_items_until = now() WHERE id=$1`, [o.body.id]);
   assert.equal((await c.api.get(`/v1/orders/${o.body.id}`).set(bearer(u.token))).body.canAddItems, false);
-  const late = await c.api.post(`/v1/orders/${o.body.id}/additions`).set(bearer(u.token)).set('idempotency-key', 'late-key-1').send({ items: [{ variantId: piece, quantity: 1 }], paymentMethod: 'cod' });
+  const late = await c.api.post(`/v1/orders/${o.body.id}/additions`).set(bearer(u.token)).set('idempotency-key', 'late-key-1').send({ items: [{ variantId: piece, quantity: 1 }], paymentMethod: 'upi' });
   assert.equal(late.status, 409);
   assert.equal(late.body.error.code, 'add_items_closed');
 });
@@ -296,7 +301,6 @@ test('a customer can never see or cancel another customer\'s order', async () =>
   const a = await c.customer('9100000017'); const b = await c.customer('9100000018');
   const o = await c.order(a.token, [{ variantId: piece, quantity: 3 }]);
   assert.equal((await c.api.get(`/v1/orders/${o.body.id}`).set(bearer(b.token))).status, 404);
-  assert.equal((await c.api.post(`/v1/orders/${o.body.id}/cancel`).set(bearer(b.token))).status, 404);
   assert.deepEqual((await c.api.get('/v1/orders').set(bearer(b.token))).body, []);
   assert.equal((await c.api.get(`/v1/orders/${o.body.id}`).set(bearer(a.token))).body.status, 'placed');
   assert.equal((await c.api.get('/v1/orders/not-a-uuid').set(bearer(a.token))).status, 400);
@@ -307,17 +311,17 @@ test('cancelling gives the stock back, frees the coupon and cannot be done twice
   const before = await stock(testProductId);
   const o = await c.order(u.token, [{ variantId: box, quantity: 3 }], { couponCode: 'FIRST100' });
   assert.equal((await stock(testProductId)).reserved, before.reserved + 30);
-  const cancelled = await c.api.post(`/v1/orders/${o.body.id}/cancel`).set(bearer(u.token));
+  const cancelled = await c.api.post(`/v1/admin/orders/${o.body.id}/cancel`).set(bearer(await c.admin())).send({});
   assert.equal(cancelled.status, 200);
   assert.equal(cancelled.body.status, 'cancelled');
   assert.equal(cancelled.body.canAddItems, false);
-  assert.equal(cancelled.body.dueOnDeliveryPaise, 0);
   assert.deepEqual(await stock(testProductId), before);
-  assert.equal((await c.api.post(`/v1/orders/${o.body.id}/cancel`).set(bearer(u.token))).status, 200);
+  assert.equal((await c.api.post(`/v1/orders/${o.body.id}/cancel`).set(bearer(u.token))).status, 403, 'customers cannot cancel');
+  assert.equal((await c.api.post(`/v1/admin/orders/${o.body.id}/cancel`).set(bearer(await c.admin())).send({})).status, 200);
   assert.deepEqual(await stock(testProductId), before, 'a second cancel releases nothing more');
   const retry = await c.order(u.token, [{ variantId: box, quantity: 3 }], { couponCode: 'FIRST100' });
   assert.equal(retry.body.bill.discountPaise, 10000, 'a cancelled order does not use up the first-order coupon');
-  const add = await c.api.post(`/v1/orders/${o.body.id}/additions`).set(bearer(u.token)).set('idempotency-key', 'after-cancel').send({ items: [{ variantId: piece, quantity: 1 }], paymentMethod: 'cod' });
+  const add = await c.api.post(`/v1/orders/${o.body.id}/additions`).set(bearer(u.token)).set('idempotency-key', 'after-cancel').send({ items: [{ variantId: piece, quantity: 1 }], paymentMethod: 'upi' });
   assert.equal(add.body.error.code, 'add_items_closed');
 });
 

@@ -398,7 +398,7 @@ export class AdminManageController {
                          'street', d.street, 'landmark', d.landmark, 'city', d.city, 'state', d.state, 'pincode', d.pincode, 'isDefault', d.is_default)
                          ORDER BY d.is_default DESC, d.created_at) FROM addresses d WHERE d.account_id=a.id), '[]') AS addresses,
               COALESCE((SELECT json_agg(x ORDER BY x."placedAt" DESC) FROM (
-                         SELECT o.id, 'RC' || o.order_number AS number, o.status, o.total_paise AS "totalPaise", o.placed_at AS "placedAt"
+                         SELECT o.id, o.order_number::text AS number, o.status, o.total_paise AS "totalPaise", o.placed_at AS "placedAt"
                            FROM orders o WHERE o.customer_id=a.id ORDER BY o.placed_at DESC LIMIT 20) x), '[]') AS "recentOrders"
          FROM accounts a JOIN account_roles r ON r.account_id=a.id AND r.role_code='customer'
          LEFT JOIN customer_preferences pr ON pr.account_id=a.id WHERE a.id=$1`, [idParam(id)]);
