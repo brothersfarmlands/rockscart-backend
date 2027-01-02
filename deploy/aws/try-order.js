@@ -1,9 +1,11 @@
-// Signs in and places one cash order with a made-up customer on a rehearsal copy. Run on the server as root:
+// Signs in and places one unpaid order with a made-up customer on a rehearsal copy. Run on the server as root:
 //   sudo node deploy/aws/try-order.js
 // Refuses to run unless the running API uses the database on this machine, and pushes, alerts and SMS are off.
 // Clear the test data afterwards with the next import (REPLACE=yes). Prints no secrets.
 const fs = require('fs'); const { execSync } = require('child_process'); const { createRequire } = require('module');
 const API = 'http://127.0.0.1:3000/v1'; const PHONE = '+12025550123'; // a number range reserved for fiction
+// 'upi' only creates an unpaid order: Razorpay is contacted later, by the separate checkout call, which this never makes.
+const METHOD = process.env.METHOD || 'upi';
 const sh = (c) => execSync(c, { encoding: 'utf8' }).trim();
 const stop = (m) => { console.log(`STOP  ${m}`); process.exit(1); };
 const ok = (m) => console.log(`ok    ${m}`);
@@ -39,14 +41,14 @@ const need = (r, want, what) => { if (r.status !== want) stop(`${what}: ${r.stat
     if (order) break;
     const items = [{ variantId: v.id, quantity: 1 }];
     const quote = await call('POST', '/orders/quote', { items }, t); if (quote.status !== 200) continue;
-    const key = { 'idempotency-key': `aws-test-${Date.now()}` }; const body = { items, addressId: a.id, paymentMethod: 'cod' };
+    const key = { 'idempotency-key': `aws-test-${Date.now()}` }; const body = { items, addressId: a.id, paymentMethod: METHOD };
     const r = await call('POST', '/orders', body, t, key); if (r.status !== 201) { order = r; continue; }
     const again = await call('POST', '/orders', body, t, key);
     if (again.body?.id !== r.body.id) stop('a repeated request made a second order');
     order = r;
   }
   if (!order) stop('no product could be ordered (out of stock?)');
-  const o = need(order, 201, 'cash order placed once, even when sent twice');
+  const o = need(order, 201, 'unpaid order placed once, even when sent twice');
   need(await call('GET', `/orders/${o.id}`, null, t), 200, `order #${o.orderNumber ?? '?'} opens, status ${o.status}`);
   const bad = await call('POST', '/auth/firebase', { idToken: 'x'.repeat(200) });
   if (bad.status !== 401) stop(`a fake Firebase sign-in gave ${bad.status}`); ok('fake Firebase sign-in refused');
