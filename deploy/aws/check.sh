@@ -3,9 +3,12 @@
 #   sudo bash check.sh
 set -uo pipefail
 LIVE=${LIVE_API:-https://api.rockscart.com}; HERE_API=http://127.0.0.1:3000; APP=/opt/rockscart; bad=0
+# Picture links point to another host after the move, so only their file names are compared.
+same() { sed -E 's#https?://[^"]*/#FILE/#g' | sha256sum; }
+curl -sm 90 --retry 3 --retry-all-errors -fo /dev/null "$LIVE/v1/health" || echo "The live API does not answer (it may be asleep or suspended)."
 say() { printf '%-5s %s\n' "$1" "$2"; [ "$1" = ok ] || bad=1; }
 for p in ${PATHS:-/v1/health /v1/config /v1/delivery-areas /v1/categories /v1/products?limit=100 /v1/banners /v1/coupons}; do
-  a=$(curl -sm 60 "$LIVE$p" | sha256sum); b=$(curl -sm 20 "$HERE_API$p" | sha256sum)
+  a=$(curl -sm 60 "$LIVE$p" | same); b=$(curl -sm 20 "$HERE_API$p" | same)
   c=$(curl -sm 20 -o /dev/null -w '%{http_code} %{size_download}b' "$HERE_API$p")
   [ "$a" = "$b" ] && say ok "$p same as live ($c)" || say DIFF "$p differs from live ($c)"
 done
