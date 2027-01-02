@@ -144,9 +144,9 @@ export class OrdersService {
       const existing = await tx.one<{ id: string }>(`SELECT id FROM orders WHERE customer_id=$1 AND idempotency_key=$2`, [customerId, idempotencyKey]);
       if (existing) return existing.id;
       // Both contacts are needed on every order, whichever one the customer signed in with.
-      const contact = (await tx.one<{ phone_e164: string | null; email: string | null }>(`SELECT phone_e164, email FROM accounts WHERE id=$1`, [customerId]))!;
+      const contact = (await tx.one<{ phone_e164: string | null; email: string | null; email_verified: boolean }>(`SELECT phone_e164, email, email_verified FROM accounts WHERE id=$1`, [customerId]))!;
       if (!contact.phone_e164) throw badRequest('phone_required', 'Please add your mobile number before ordering.');
-      if (!contact.email) throw badRequest('email_required', 'Please add your email before ordering.');
+      if (!contact.email || !contact.email_verified) throw badRequest('email_required', 'Please verify your email before ordering.');
       const lines = await this.resolveLines(tx, input.items);
       const found = await tx.one(
         `SELECT a.label, a.recipient_name AS "recipientName", a.phone_e164 AS phone, a.house, COALESCE(y.name || ', ' || s.name, a.street) AS street, a.landmark,

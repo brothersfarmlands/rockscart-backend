@@ -33,7 +33,7 @@ export async function migrate(databaseUrl: string, apiRole?: string, log: (m: st
         REVOKE UPDATE ON rockscart.audit_logs, rockscart.inventory_movements, rockscart.order_status_history FROM ${apiRole};
         GRANT DELETE ON rockscart.addresses, rockscart.wishlists, rockscart.device_tokens, rockscart.product_images,
                         rockscart.carts, rockscart.cart_items, rockscart.saved_payment_methods, rockscart.customer_preferences,
-                        rockscart.delivery_area_requests TO ${apiRole};
+                        rockscart.delivery_area_requests, rockscart.email_challenges TO ${apiRole};
         -- Things the Super Admin may remove from the portal. The database still refuses to delete anything an order points to.
         GRANT DELETE ON rockscart.categories, rockscart.subcategories, rockscart.variety_groups, rockscart.product_variants,
                         rockscart.coupons, rockscart.banners, rockscart.chatbot_rules, rockscart.content_pages TO ${apiRole};

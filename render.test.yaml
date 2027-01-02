@@ -22,7 +22,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    branch: claude/project-thread-b0p9ui
+    branch: claude/project-thread-qgkr0t
     buildCommand: npm ci --include=dev && npm run build
     startCommand: BOOTSTRAP_ADMIN_PASSWORD="$TEST_STAFF_PASSWORD" node dist/cli/release.js && node dist/cli/test-copy.js && node dist/main.js
     healthCheckPath: /v1/health
@@ -44,6 +44,11 @@ services:
         generateValue: true
       - key: OTP_EXPOSE_DEV_CODE
         value: "true"
+      # Empty: the email code shows on the page. Set: the code is only sent by email.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: info@brothersfarmlands.com
       - key: BOOTSTRAP_ADMIN_EMAIL
         value: info@brothersfarmlands.com
       - key: SEED_DEMO_STOCK
@@ -60,7 +65,7 @@ services:
     name: rockscart-test-shop
     runtime: static
     repo: https://github.com/brothersfarmlands/rockscart-app
-    branch: claude/project-thread-b0p9ui
+    branch: claude/project-thread-qgkr0t
     buildCommand: git clone --depth 1 -b 3.50.3 https://github.com/flutter/flutter.git "$HOME/flutter" && "$HOME/flutter/bin/flutter" build web --release --dart-define=API_URL=https://rockscart-test-api.onrender.com
     staticPublishPath: build/web
 

@@ -8,11 +8,13 @@ before(async () => { c = await setup(); });
 after(async () => { await c.close(); });
 
 test('production refuses demo shortcuts and weak secrets', () => {
-  const base = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x', JWT_SECRET: 'j'.repeat(40), OTP_SECRET: 'o'.repeat(40), SMS_WEBHOOK_URL: 'https://sms.example' };
+  const base = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x', JWT_SECRET: 'j'.repeat(40), OTP_SECRET: 'o'.repeat(40), SMS_WEBHOOK_URL: 'https://sms.example', BREVO_API_KEY: 'k', EMAIL_FROM: 'shop@example.com' };
   assert.doesNotThrow(() => loadConfig(base));
   assert.throws(() => loadConfig({ ...base, OTP_EXPOSE_DEV_CODE: 'true' }), /OTP_EXPOSE_DEV_CODE/);
   assert.throws(() => loadConfig({ ...base, ONLINE_PAYMENTS: 'demo' }), /ONLINE_PAYMENTS/);
   assert.throws(() => loadConfig({ ...base, SMS_WEBHOOK_URL: '' }), /SMS provider/);
+  assert.throws(() => loadConfig({ ...base, BREVO_API_KEY: '' }), /email provider/);
+  assert.throws(() => loadConfig({ ...base, EMAIL_FROM: '' }), /EMAIL_FROM/);
   assert.throws(() => loadConfig({ ...base, JWT_SECRET: 'short' }), /32 characters/);
 });
 

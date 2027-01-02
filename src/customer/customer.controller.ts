@@ -7,6 +7,7 @@ import { Db, Queryable, isUniqueViolation } from '../db';
 import { notifyAdmins } from '../notify/notify';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
+const emailSchema = z.string().trim().pipe(z.email().max(200));
 const addressBody = z.strictObject({
   label: z.enum(['Home', 'Work', 'Other']), recipientName: text(80), phone: phoneSchema, house: text(120), societyId: uuid.optional(),
   landmark: z.string().trim().max(120).optional(), pincode: z.string().regex(/^[0-9]{6}$/).optional(),
@@ -52,6 +53,19 @@ export class CustomerController {
     return 'idToken' in b ? this.auth.attachPhone(a.id, b.idToken) : this.auth.attachPhoneByCode(a.id, b.phone, b.code);
   }
 
+  /** Sends a code to the email the customer wants to add or change to. */
+  @Post('email/code') @Roles('customer') @HttpCode(200)
+  emailCode(@CurrentActor() a: Actor, @Body() body: unknown) {
+    return this.auth.requestEmailCode(a.id, parse(z.strictObject({ email: emailSchema }), body).email);
+  }
+
+  /** Saves the email with the code sent to it. Ordering needs an email verified this way or by Google sign-in. */
+  @Put('email') @Roles('customer')
+  verifyEmail(@CurrentActor() a: Actor, @Body() body: unknown) {
+    const b = parse(z.strictObject({ email: emailSchema, code: z.string().regex(/^\d{4,8}$/) }), body);
+    return this.auth.verifyEmail(a.id, b.email, b.code);
+  }
+
   @Patch()
   async update(@CurrentActor() a: Actor, @Body() body: unknown) {
     const b = parse(z.strictObject({ name: text(80).optional(), email: z.string().email().max(200).nullable().optional() }), body);
@@ -88,7 +102,7 @@ export class CustomerController {
         `SELECT count(*)::int AS n FROM orders WHERE customer_id=$1 AND status IN ('placed','packed','out_for_delivery')`, [a.id]);
       if (open && open.n > 0) throw conflict('orders_in_progress', 'Please wait until your current order is delivered or cancelled, then delete your account.');
       for (const [table, col] of [['addresses', 'account_id'], ['device_tokens', 'account_id'], ['wishlists', 'account_id'], ['carts', 'customer_id'],
-        ['saved_payment_methods', 'account_id'], ['customer_preferences', 'account_id'], ['delivery_area_requests', 'account_id']] as const) {
+        ['saved_payment_methods', 'account_id'], ['email_challenges', 'account_id'], ['customer_preferences', 'account_id'], ['delivery_area_requests', 'account_id']] as const) {
         await tx.query(`DELETE FROM ${table} WHERE ${col}=$1`, [a.id]);
       }
       await tx.query(

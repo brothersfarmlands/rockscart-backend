@@ -70,7 +70,9 @@ Base URL: `https://<your-server>/v1`. JSON in, JSON out (`content-type: applicat
 
 | Call | Body / returns |
 |---|---|
-| `GET /me`, `PATCH /me` | Any signed-in account. Patch `{ name?, email? }` → profile. `409 email_is_sign_in` when the account has no mobile number yet: the email is its only sign-in |
+| `GET /me`, `PATCH /me` | Any signed-in account. Patch `{ name?, email? }` → profile. An email changed this way is not verified (`emailVerified: false`) and cannot be used to order; use `PUT /me/email`. `409 email_is_sign_in` when the account has no mobile number yet: the email is its only sign-in |
+| `POST /me/email/code` | Customer. `{ email }` → `{ sent, expiresInSeconds, resendInSeconds, devCode? }`. Emails a code; `devCode` only while no email provider is set and `OTP_EXPOSE_DEV_CODE=true`. `429 otp_wait`, `429 otp_limit`, `502 otp_send_failed`, `503 email_not_set_up` |
+| `PUT /me/email` | Customer. `{ email, code }` → profile with `emailVerified: true`. `400 otp_invalid`, `429 otp_locked`, `409 email_taken` |
 | `GET /me/preferences`, `PATCH /me/preferences` | `{ theme, orderUpdates, offers, newProducts, promotions, whatsappOptIn, societyId }` (all optional on patch). `societyId` is the area picked after sign-in |
 | `PUT /me/area-request` | `{ sector, society, city }` – where a customer outside our delivery areas lives. One per customer; sending it again replaces it. The preferences return it as `areaRequest` (or null). The Super Admin gets an `area_request` notification |
 | `GET /me/addresses` | `[Address]`, default first |

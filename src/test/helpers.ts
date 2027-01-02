@@ -91,8 +91,11 @@ export async function setup(env: Record<string, string> = {}): Promise<Ctx> {
       if (r.status !== 200) throw new Error(`otp request failed: ${r.status} ${JSON.stringify(r.body)}`);
       const v = await api.post('/v1/auth/otp/verify').send({ phone, code: r.body.devCode, ...(whatsappOptIn === undefined ? {} : { whatsappOptIn }) });
       if (v.status !== 200) throw new Error(`otp verify failed: ${v.status} ${JSON.stringify(v.body)}`);
-      // Ordering needs both contacts; tests about that rule clear the email again.
-      if (!v.body.profile.email) await api.patch('/v1/me').set('authorization', `Bearer ${v.body.accessToken}`).send({ email: `${phone.replace(/\D/g, '')}@customer.test` });
+      // Ordering needs a verified email; tests about that rule clear it again.
+      if (!v.body.profile.email) {
+        await api.patch('/v1/me').set('authorization', `Bearer ${v.body.accessToken}`).send({ email: `${phone.replace(/\D/g, '')}@customer.test` });
+        await owner.query(`UPDATE accounts SET email_verified=true WHERE id=$1`, [v.body.profile.id]);
+      }
       return { token: v.body.accessToken, refreshToken: v.body.refreshToken, id: v.body.profile.id };
     },
     async admin() {
