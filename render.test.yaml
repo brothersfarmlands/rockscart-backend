@@ -48,6 +48,8 @@ services:
         value: info@brothersfarmlands.com
       - key: SEED_DEMO_STOCK
         value: "true"
+      - key: FIREBASE_PROJECT_ID
+        value: rockscart
       - key: ONLINE_PAYMENTS
         value: demo
       - key: CORS_ORIGINS
