@@ -42,15 +42,16 @@ services:
         generateValue: true
       - key: OTP_SECRET
         generateValue: true
+      # Set to "true" to show the login code on the screen, for example when the SMS balance is used up.
       - key: OTP_EXPOSE_DEV_CODE
-        value: "true"
+        value: "false"
       - key: BOOTSTRAP_ADMIN_EMAIL
         value: info@brothersfarmlands.com
       - key: SEED_DEMO_STOCK
         value: "true"
       - key: FIREBASE_PROJECT_ID
         value: rockscart
-      # Empty: no SMS is sent. The code shows on the screen either way.
+      # Login codes go out by SMS with this key. Without it, set OTP_EXPOSE_DEV_CODE to "true" or nobody gets a code.
       - key: RENFLAIR_API_KEY
         sync: false
       - key: ONLINE_PAYMENTS
@@ -60,7 +61,7 @@ services:
       - key: PUBLIC_MEDIA_BASE_URL
         value: https://rockscart-test-api.onrender.com/media
 
-  # The customer app, opened in a browser. Sign in with any mobile number: the code fills in by itself and no SMS is sent.
+  # The customer app, opened in a browser. Sign in with a mobile number: the code comes by SMS.
   - type: web
     name: rockscart-test-shop
     runtime: static
