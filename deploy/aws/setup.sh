@@ -33,6 +33,7 @@ if ! swapon --show | grep -q /swapfile; then
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
+if [ "${SKIP_APT:-}" != yes ]; then
 apt-get update -y
 apt-get install -y ca-certificates curl git openssl caddy unattended-upgrades
 # PostgreSQL 17 from postgresql.org: pg_dump must be at least as new as the old database.
@@ -43,6 +44,7 @@ echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] h
 if ! command -v node >/dev/null || ! node -v | grep -q '^v22'; then curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; fi
 apt-get update -y
 apt-get install -y postgresql-17 nodejs
+fi
 
 id rockscart >/dev/null 2>&1 || useradd --system --create-home --home-dir $APP --shell /usr/sbin/nologin rockscart
 mkdir -p $APP/storage $APP/www $APP/backups
@@ -119,6 +121,28 @@ Persistent=true
 WantedBy=timers.target
 UNIT
 
+# New commits are deployed by update.sh. It passes commit ids, so the branch names are kept from the run by hand.
+if [ "${SKIP_APT:-}" != yes ]; then
+  printf 'BACKEND_REF=%s\nFRONTEND_REF=%s\n' "$BACKEND_REF" "$FRONTEND_REF" > $APP/refs.env
+  install -m 755 "$HERE/setup.sh" "$HERE/update.sh" $APP/
+fi
+cat > /etc/systemd/system/rockscart-update.service <<UNIT
+[Unit]
+Description=Deploy new RocksCart commits
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $APP/update.sh
+UNIT
+cat > /etc/systemd/system/rockscart-update.timer <<UNIT
+[Unit]
+Description=Deploy new RocksCart commits
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT
+
 cat > /etc/caddy/Caddyfile <<CADDY
 $API_HOST, $TEST_HOST {
 	encode gzip
@@ -135,7 +159,7 @@ ${WEB_HOSTS// /, } {
 CADDY
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl daemon-reload
-systemctl enable -q rockscart-api rockscart-backup.timer && systemctl start rockscart-backup.timer
+systemctl enable -q rockscart-api rockscart-backup.timer rockscart-update.timer && systemctl start rockscart-backup.timer rockscart-update.timer
 systemctl reload caddy || systemctl restart caddy
 [ -f $APP/.env ] && systemctl restart rockscart-api
 echo "Installed. Test address: https://$TEST_HOST/v1/health"

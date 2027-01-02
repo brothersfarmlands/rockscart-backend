@@ -8,9 +8,11 @@ Everything on one Ubuntu 24.04 EC2 server in Mumbai (`ap-south-1`): PostgreSQL 1
 4. **Rehearse.** `sudo bash deploy/aws/import.sh` copies the database and pictures and compares every table's row count. The old hosting is only read, and pushes, alerts and timed jobs stay off on the copy. Check `https://<ip-with-dashes>.sslip.io/v1/health`.
    Then run `sudo bash deploy/aws/check.sh`, which compares the public answers with the live API and opens the pictures.
    `sudo node deploy/aws/try-order.js` signs in and places an unpaid order with a made-up customer; the next import clears it.
-5. **Switch.** Suspend the Render service, run `sudo REPLACE=yes LIVE=yes bash deploy/aws/import.sh`, then point `api`, `admin`, `packer`, `rider`, `www` and the root name at the Elastic IP in Hostinger. Lower the DNS TTL beforehand.
+5. **Switch.** Suspend the Render service, run `sudo REPLACE=yes LIVE=yes bash deploy/aws/import.sh`, then in Hostinger point the root A record at the Elastic IP, and `api`, `admin`, `packer`, `rider` and `www` (CNAME) at `rockscart.com`. Lower the DNS TTL beforehand.
 6. **Go back.** Before any new order on AWS: restore the old DNS records and resume Render. After that, orders exist only on AWS.
 7. **Clean up.** Delete `/root/old.env`. Keep Supabase and Render for a while before deleting anything there.
+
+Updates: `rockscart-update.timer` deploys new commits of the backend and website branches every 5 minutes, and puts the previous version back if the new one does not start. Log: `journalctl -u rockscart-update`. Branches: `/opt/rockscart/refs.env`.
 
 Backups: `rockscart-backup.timer` saves the database each night to `/opt/rockscart/backups` (14 days). Those copies, and the pictures, are on the same disk, so also turn on daily EBS snapshots.
 
