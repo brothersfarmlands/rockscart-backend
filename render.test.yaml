@@ -1,4 +1,4 @@
-# A private test copy of the server and staff sites, with its own empty database and pretend payments.
+# A private test copy of the server and staff sites, with its own empty database and pretend or Razorpay test payments.
 # It shares nothing with the live shop. Create it in Render as a Blueprint with this file as the blueprint path;
 # delete the Blueprint's services and database to remove it. Render deletes free databases after about 30 days.
 # It starts with six sample orders and is topped up each time it wakes.
@@ -24,7 +24,7 @@ services:
     region: singapore
     branch: claude/project-thread-qgkr0t
     buildCommand: npm ci --include=dev && npm run build
-    startCommand: BOOTSTRAP_ADMIN_PASSWORD="$TEST_STAFF_PASSWORD" node dist/cli/release.js && node dist/cli/test-copy.js && node dist/main.js
+    startCommand: BOOTSTRAP_ADMIN_PASSWORD="$TEST_STAFF_PASSWORD" node dist/cli/release.js && node dist/cli/test-copy.js && { case "$RAZORPAY_KEY_ID" in rzp_test_*) [ -z "$RAZORPAY_KEY_SECRET" ] || export ONLINE_PAYMENTS=razorpay ;; esac; node dist/main.js; }
     healthCheckPath: /v1/health
     envVars:
       - fromGroup: rockscart-test-login
@@ -54,8 +54,14 @@ services:
       # Login codes go out by SMS with this key. Without it, set OTP_EXPOSE_DEV_CODE to "true" or nobody gets a code.
       - key: RENFLAIR_API_KEY
         sync: false
+      # Pretend payments until both Razorpay test keys are set. Then the start command switches customers to
+      # Razorpay's test checkout (no real money). Live keys are ignored here. The sample orders always use demo.
       - key: ONLINE_PAYMENTS
         value: demo
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
       - key: CORS_ORIGINS
         value: https://rockscart-test-admin.onrender.com,https://rockscart-test-packer.onrender.com,https://rockscart-test-rider.onrender.com,https://rockscart-test-shop.onrender.com
       - key: PUBLIC_MEDIA_BASE_URL
