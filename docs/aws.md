@@ -4,9 +4,9 @@ Everything on one Ubuntu 24.04 EC2 server in Mumbai (`ap-south-1`): PostgreSQL 1
 
 1. **Server.** `t4g.small` (2 GB), 30 GB gp3 disk, an Elastic IP, and a security group open on 80 and 443 only. Use EC2 Instance Connect or Session Manager for the terminal.
 2. **Install.** Clone this repo on the server and run `sudo BACKEND_REF=<branch> bash deploy/aws/setup.sh`.
-3. **Old settings.** Export the environment from Render and save it as `/root/old.env` (mode 600). It holds the sign-in secrets, so nobody has to sign in again.
-4. **Rehearse.** `sudo bash deploy/aws/import.sh` copies the database and pictures and compares every table's row count. The old hosting is only read. Check `https://<ip-with-dashes>.sslip.io/v1/health`.
-5. **Switch.** Suspend the Render service, run `sudo REPLACE=yes bash deploy/aws/import.sh`, then point `api`, `admin`, `packer`, `rider`, `www` and the root name at the Elastic IP in Hostinger. Lower the DNS TTL beforehand.
+3. **Old settings.** Run `sudo bash deploy/aws/old-settings.sh`, then paste Render's **Environment > Export > Copy env vars**. Nothing is shown on screen; it is saved as `/root/old.env` (mode 600). It holds the sign-in secrets, so nobody has to sign in again.
+4. **Rehearse.** `sudo bash deploy/aws/import.sh` copies the database and pictures and compares every table's row count. The old hosting is only read, and pushes, alerts and timed jobs stay off on the copy. Check `https://<ip-with-dashes>.sslip.io/v1/health`.
+5. **Switch.** Suspend the Render service, run `sudo REPLACE=yes LIVE=yes bash deploy/aws/import.sh`, then point `api`, `admin`, `packer`, `rider`, `www` and the root name at the Elastic IP in Hostinger. Lower the DNS TTL beforehand.
 6. **Go back.** Before any new order on AWS: restore the old DNS records and resume Render. After that, orders exist only on AWS.
 7. **Clean up.** Delete `/root/old.env`. Keep Supabase and Render for a while before deleting anything there.
 

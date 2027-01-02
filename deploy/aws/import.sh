@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Copies the database and pictures from the old hosting (Render + Supabase) to this server. The old side is only read.
 #
-# First save the old server's settings (Render > rockscart-api > Environment > Export) on this server:
-#   sudo install -m 600 /dev/null /root/old.env && sudo nano /root/old.env
+# First save the old server's settings on this server:  sudo bash old-settings.sh
 #
 #   sudo bash import.sh           rehearsal or final copy. Refuses to replace existing data here...
 #   sudo REPLACE=yes bash import.sh   ...unless told to. It first saves what is here to /opt/rockscart/backups.
 #
-# For the final copy, suspend the old server first so no order is written there after the copy.
+# For the final copy, suspend the old server first so no order is written there after the copy, and add LIVE=yes:
+# without it, pushes, alerts and timed jobs stay off so a rehearsal cannot message real people.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run with sudo"; exit 1; }
 OLD=${OLD_ENV:-/root/old.env}; APP=${APP:-/opt/rockscart}
@@ -55,7 +55,7 @@ id rockscart >/dev/null 2>&1 && chown -R rockscart: "$APP/storage"
 
 # Keep the old settings (sign-in secrets, Firebase, Razorpay...), except those that describe the old hosting.
 (umask 077; grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$OLD" | tr -d '\r' \
-  | grep -vE '^(PORT|DATABASE_URL|MIGRATE_DATABASE_URL|API_DB_ROLE|DB_STARTUP_OPTIONS|DB_POOL_MAX|NODE_VERSION|SEED_DEMO_STOCK|STORAGE_DRIVER|STORAGE_DIR|PUBLIC_MEDIA_BASE_URL|S3_[A-Z_]+|FIREBASE_SERVICE_ACCOUNT_JSON)=' > "$APP/.env"
+  | grep -vE '^(PORT|DATABASE_URL|MIGRATE_DATABASE_URL|API_DB_ROLE|DB_STARTUP_OPTIONS|DB_POOL_MAX|NODE_VERSION|SEED_DEMO_STOCK|STORAGE_DRIVER|STORAGE_DIR|PUBLIC_MEDIA_BASE_URL|S3_[A-Z_]+|OUTBOX_WORKER|FIREBASE_SERVICE_ACCOUNT_JSON)=' > "$APP/.env"
 # The Firebase key is stored as base64: systemd would change the backslashes inside raw JSON.
 FIREBASE=$(old FIREBASE_SERVICE_ACCOUNT_JSON | node -e '
   const v = require("fs").readFileSync(0, "utf8").trim();
@@ -70,6 +70,9 @@ STORAGE_DRIVER=local
 STORAGE_DIR=$APP/storage
 PUBLIC_MEDIA_BASE_URL=https://$API_HOST/media
 ENVEOF
+# A rehearsal copy must not send pushes or alerts to real customers, riders and admins. The old server still does that.
+if [ "${LIVE:-}" = yes ]; then echo "Notifications are ON (live copy)."
+else echo "OUTBOX_WORKER=false" >> "$APP/.env"; echo "Rehearsal: notifications and timed jobs are OFF. Use LIVE=yes for the real switch."; fi
 )
 if command -v systemctl >/dev/null && [ -d /run/systemd/system ]; then
   systemctl restart rockscart-api
