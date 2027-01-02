@@ -14,8 +14,10 @@ OLD=${OLD_ENV:-/root/old.env}; APP=${APP:-/opt/rockscart}
 [ -s "$OLD" ] || { echo "Missing $OLD"; exit 1; }
 API_HOST=${API_HOST:-api.rockscart.com}
 PG=${PG_BIN:-/usr/lib/postgresql/17/bin}
-# Reads one setting without running the file as a script; accepts KEY=value and KEY="value".
-old() { sed -n "s/^$1=//p" "$OLD" | tail -1 | tr -d '\r' | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"; }
+# Reads one setting without running the file as a script. Values may be quoted and span several lines.
+old() { node -e '
+  const v = require("util").parseEnv(require("fs").readFileSync(process.argv[1], "utf8").replace(/\r/g, ""))[process.argv[2]];
+  if (v) process.stdout.write(v);' "$OLD" "$1"; }
 set -a; . "$APP/db.env"; set +a
 # libpq does not know the Node-only option uselibpqcompat.
 OLD_URL=$(old MIGRATE_DATABASE_URL); OLD_URL=${OLD_URL:-$(old DATABASE_URL)}
@@ -54,8 +56,10 @@ cd "$APP/api"
 id rockscart >/dev/null 2>&1 && chown -R rockscart: "$APP/storage"
 
 # Keep the old settings (sign-in secrets, Firebase, Razorpay...), except those that describe the old hosting.
-(umask 077; grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$OLD" | tr -d '\r' \
-  | grep -vE '^(PORT|DATABASE_URL|MIGRATE_DATABASE_URL|API_DB_ROLE|DB_STARTUP_OPTIONS|DB_POOL_MAX|NODE_VERSION|SEED_DEMO_STOCK|STORAGE_DRIVER|STORAGE_DIR|PUBLIC_MEDIA_BASE_URL|S3_[A-Z_]+|OUTBOX_WORKER|FIREBASE_SERVICE_ACCOUNT_JSON)=' > "$APP/.env"
+(umask 077; node -e '
+  const env = require("util").parseEnv(require("fs").readFileSync(process.argv[1], "utf8").replace(/\r/g, ""));
+  const skip = /^(PORT|DATABASE_URL|MIGRATE_DATABASE_URL|API_DB_ROLE|DB_STARTUP_OPTIONS|DB_POOL_MAX|NODE_VERSION|SEED_DEMO_STOCK|STORAGE_DRIVER|STORAGE_DIR|PUBLIC_MEDIA_BASE_URL|S3_[A-Z_]+|OUTBOX_WORKER|FIREBASE_SERVICE_ACCOUNT_JSON)$/;
+  for (const [k, v] of Object.entries(env)) if (!skip.test(k)) console.log(`${k}="${v.replace(/[\\"`$]/g, "\\$&")}"`);' "$OLD" > "$APP/.env"
 # The Firebase key is stored as base64: systemd would change the backslashes inside raw JSON.
 FIREBASE=$(old FIREBASE_SERVICE_ACCOUNT_JSON | node -e '
   const v = require("fs").readFileSync(0, "utf8").trim();
