@@ -67,6 +67,25 @@ test('at most five codes per hour per number', async () => {
   assert.equal(r.body.error.code, 'otp_limit');
 });
 
+test('a failed SMS says so and allows another try at once; the test shop shows the code instead', async () => {
+  const down = { RENFLAIR_API_KEY: 'k', RENFLAIR_API_BASE: 'http://127.0.0.1:1' };
+  const live = await setup({ ...down, OTP_EXPOSE_DEV_CODE: 'false' });
+  const shop = await setup(down);
+  try {
+    for (let i = 0; i < 5; i++) {
+      const r = await live.api.post('/v1/auth/otp/request').send({ phone: '9000000006' });
+      assert.deepEqual([r.status, r.body.error.code], [502, 'otp_send_failed']);
+    }
+    assert.equal((await live.api.post('/v1/auth/otp/request').send({ phone: '9000000006' })).body.error.code, 'otp_limit');
+    const t = await shop.api.post('/v1/auth/otp/request').send({ phone: '9000000006' });
+    assert.deepEqual([t.status, t.body.sent], [200, false]);
+    assert.equal((await shop.api.post('/v1/auth/otp/verify').send({ phone: '9000000006', code: t.body.devCode })).status, 200);
+  } finally {
+    await live.close();
+    await shop.close();
+  }
+});
+
 test('invalid phone numbers and unknown fields are rejected', async () => {
   assert.equal((await c.api.post('/v1/auth/otp/request').send({ phone: '12345' })).status, 400);
   assert.equal((await c.api.post('/v1/auth/otp/request').send({ phone: '9876543211', role: 'super_admin' })).status, 400);

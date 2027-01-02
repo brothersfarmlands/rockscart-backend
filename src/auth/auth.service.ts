@@ -57,8 +57,12 @@ export class AuthService {
     if (r) {
       if (!r.ok) {
         this.log.warn(`SMS send failed (${r.error}) for a login code`);
-        await this.db.query(`UPDATE otp_challenges SET consumed_at=now() WHERE id=$1`, [id]);
-        throw new ApiError(502, 'otp_send_failed', 'We could not send the code. Please try again.');
+        // The test shop shows the code on the screen, so a failed SMS or an empty balance does not stop the login.
+        if (otp.exposeDevCode) return { sent: false, expiresInSeconds: otp.ttlSeconds, resendInSeconds: otp.resendSeconds, devCode: code };
+        // No code went out, so trying again needs no wait. It still counts towards the hourly limit.
+        await this.db.query(
+          `UPDATE otp_challenges SET consumed_at=now(), created_at=created_at - make_interval(secs => $2) WHERE id=$1`, [id, otp.resendSeconds]);
+        throw new ApiError(502, 'otp_send_failed', 'We could not send the SMS. Please try again, or sign in with Google.');
       }
     } else if (this.config.env !== 'test') {
       // No SMS provider yet (development only; production refuses to start without one).

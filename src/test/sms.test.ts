@@ -51,3 +51,20 @@ test('MSG91 gets the template, number without + and our code, with the auth key 
   reply = { status: 401, body: { type: 'error', message: 'bad key' } };
   assert.equal((await sendOtpSms(sms, '+919876543210', '4821', 5))?.ok, false);
 });
+
+test('Renflair gets the key, a ten-digit number and our code, and a refusal is not taken as sent', async () => {
+  seen.length = 0;
+  const sms = loadConfig({ ...env, RENFLAIR_API_KEY: 'ren-key', RENFLAIR_API_BASE: base }).sms;
+  for (const body of [{ status: 'SUCCESS', message: 'SMS Sent' }, { status: true, message: 'ok' }, { status: 'success', message: 'Balance 9' }]) {
+    reply = { status: 200, body };
+    assert.deepEqual(await sendOtpSms(sms, '+919876543210', '4821', 5), { ok: true });
+  }
+  assert.equal(seen[0]!.url, '/V1.php?API=ren-key&PHONE=9876543210&OTP=4821');
+  reply = { status: 200, body: { status: 'FAILED', message: 'Insufficient balance for 9876543210 ren-key' } };
+  assert.deepEqual(await sendOtpSms(sms, '+919876543210', '4821', 5), { ok: false, error: 'renflair_200: FAILED Insufficient balance for ########## …' });
+  for (const body of ['', {}, null, { status: false, message: 'x' }]) {
+    reply = { status: 200, body };
+    assert.equal((await sendOtpSms(sms, '+919876543210', '4821', 5))?.ok, false, JSON.stringify(body));
+  }
+  assert.throws(() => loadConfig({ ...env, RENFLAIR_API_KEY: 'k', OTP_LENGTH: '6' }), /OTP_LENGTH=4/);
+});
