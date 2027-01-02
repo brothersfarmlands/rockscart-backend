@@ -7,6 +7,7 @@ Everything on one Ubuntu 24.04 EC2 server in Mumbai (`ap-south-1`): PostgreSQL 1
 3. **Old settings.** Run `sudo bash deploy/aws/old-settings.sh`, then paste Render's **Environment > Export > Copy env vars**. Nothing is shown on screen; it is saved as `/root/old.env` (mode 600). It holds the sign-in secrets, so nobody has to sign in again.
 4. **Rehearse.** `sudo bash deploy/aws/import.sh` copies the database and pictures and compares every table's row count. The old hosting is only read, and pushes, alerts and timed jobs stay off on the copy. Check `https://<ip-with-dashes>.sslip.io/v1/health`.
    Then run `sudo bash deploy/aws/check.sh`, which compares the public answers with the live API and opens the pictures.
+   `sudo node deploy/aws/try-order.js` signs in and places a cash order with a made-up customer; the next import clears it.
 5. **Switch.** Suspend the Render service, run `sudo REPLACE=yes LIVE=yes bash deploy/aws/import.sh`, then point `api`, `admin`, `packer`, `rider`, `www` and the root name at the Elastic IP in Hostinger. Lower the DNS TTL beforehand.
 6. **Go back.** Before any new order on AWS: restore the old DNS records and resume Render. After that, orders exist only on AWS.
 7. **Clean up.** Delete `/root/old.env`. Keep Supabase and Render for a while before deleting anything there.
