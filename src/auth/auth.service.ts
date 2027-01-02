@@ -4,9 +4,8 @@ import { argon2Verify, argon2id } from 'hash-wasm';
 import * as jwt from 'jsonwebtoken';
 import { ApiError, Role, badRequest, conflict, forbidden, normalisePhone, unauthorized } from '../common/http';
 import { CONFIG, Config } from '../config';
-import { Db, Queryable, Tx, isUniqueViolation } from '../db';
+import { Db, Queryable, Tx } from '../db';
 import { Firebase } from '../firebase/firebase';
-import { sendEmailCode } from '../notify/email';
 import { sendOtpSms } from '../notify/sms';
 
 export async function hashPassword(password: string): Promise<string> {
@@ -21,7 +20,7 @@ export type Portal = 'admin' | 'packer' | 'rider';
 const PORTAL_ROLE: Record<Portal, Role> = { admin: 'super_admin', packer: 'packer', rider: 'rider' };
 
 export interface Tokens { accessToken: string; refreshToken: string; expiresInSeconds: number }
-export interface Profile { id: string; phone: string | null; email: string | null; emailVerified: boolean; name: string; roles: Role[] }
+export interface Profile { id: string; phone: string | null; email: string | null; name: string; roles: Role[] }
 
 @Injectable()
 export class AuthService {
@@ -168,76 +167,6 @@ export class AuthService {
     return this.profile(accountId);
   }
 
-  private emailDigest(challengeId: string, accountId: string, email: string, code: string) {
-    return createHmac('sha256', this.config.otpSecret).update(`email:${challengeId}:${accountId}:${email}:${code}`).digest('hex');
-  }
-
-  /** Sends a code to an email address the signed-in customer wants to use. Same limits as the SMS code. */
-  async requestEmailCode(accountId: string, emailRaw: string) {
-    const email = emailRaw.trim().toLowerCase();
-    const { otp } = this.config;
-    const id = randomUUID();
-    const code = String(randomInt(0, 10 ** otp.length)).padStart(otp.length, '0');
-    await this.db.tx(async (tx) => {
-      // Counted per account and per address, so nobody can flood a stranger's inbox from several accounts.
-      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`email-code:${accountId}`]);
-      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`email-to:${email}`]);
-      const s = (await tx.one<{ mine: number; theirs: number; wait: number | null }>(
-        `SELECT count(*) FILTER (WHERE account_id=$1)::int AS mine, count(*) FILTER (WHERE email=$2)::int AS theirs,
-                ceil($3 - extract(epoch FROM now() - max(created_at)))::int AS wait
-           FROM email_challenges WHERE (account_id=$1 OR email=$2) AND created_at > now() - interval '1 hour'`, [accountId, email, otp.resendSeconds]))!;
-      if (s.wait !== null && s.wait > 0) throw new ApiError(429, 'otp_wait', `Please wait ${s.wait} seconds before asking for another code.`, { retryAfterSeconds: s.wait });
-      if (s.mine >= otp.maxPerHour || s.theirs >= otp.maxPerHour) throw new ApiError(429, 'otp_limit', 'Too many codes requested. Please try again later.');
-      await tx.query(`UPDATE email_challenges SET consumed_at=now() WHERE account_id=$1 AND consumed_at IS NULL`, [accountId]);
-      await tx.query(
-        `INSERT INTO email_challenges(id, account_id, email, code_digest, expires_at) VALUES ($1,$2,$3,$4, now() + make_interval(secs => $5))`,
-        [id, accountId, email, this.emailDigest(id, accountId, email, code), otp.ttlSeconds]);
-    });
-    const r = await sendEmailCode(this.config.email, email, code, Math.round(otp.ttlSeconds / 60));
-    if (r && !r.ok) {
-      this.log.warn(`Email send failed (${r.error}) for an email code`);
-      await this.db.query(`UPDATE email_challenges SET consumed_at=now() WHERE id=$1`, [id]);
-      throw new ApiError(502, 'otp_send_failed', 'We could not send the email. Please check the address and try again.');
-    }
-    if (!r && !otp.exposeDevCode) throw new ApiError(503, 'email_not_set_up', 'Email codes are not available right now. Please try again later.');
-    // Once real emails go out, the code is only in the email, even on a test server.
-    return { sent: true, expiresInSeconds: otp.ttlSeconds, resendInSeconds: otp.resendSeconds, ...(!r ? { devCode: code } : {}) };
-  }
-
-  /** Saves the email once the code sent to it is right. */
-  async verifyEmail(accountId: string, emailRaw: string, code: string) {
-    const email = emailRaw.trim().toLowerCase();
-    const error = await this.db.tx(async (tx) => {
-      await tx.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`email-code:${accountId}`]);
-      const ch = await tx.one<{ id: string; code_digest: string; attempts: number }>(
-        `SELECT id, code_digest, attempts FROM email_challenges
-          WHERE account_id=$1 AND email=$2 AND consumed_at IS NULL AND expires_at > now()
-          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [accountId, email]);
-      if (!ch) return 'wrong';
-      if (ch.attempts >= MAX_OTP_ATTEMPTS) return 'locked';
-      if (!timingSafeEqual(Buffer.from(ch.code_digest, 'hex'), Buffer.from(this.emailDigest(ch.id, accountId, email, code), 'hex'))) {
-        // The failed try is committed, so the five-try cap cannot be bypassed.
-        await tx.query(`UPDATE email_challenges SET attempts=attempts+1 WHERE id=$1`, [ch.id]);
-        return ch.attempts + 1 >= MAX_OTP_ATTEMPTS ? 'locked' : 'wrong';
-      }
-      await tx.query(`UPDATE email_challenges SET consumed_at=now() WHERE id=$1`, [ch.id]);
-      // Another customer who only typed this address loses it to the proven owner; a proven or staff address stays where it is.
-      await tx.query(
-        `UPDATE accounts a SET email=NULL, updated_at=now() WHERE a.email=$1 AND a.id<>$2 AND NOT a.email_verified AND a.phone_e164 IS NOT NULL
-            AND NOT EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id=a.id AND r.role_code <> 'customer')`, [email, accountId]);
-      if (await tx.one(`SELECT 1 FROM accounts WHERE email=$1 AND id<>$2`, [email, accountId])) return 'in_use';
-      await tx.query(`UPDATE accounts SET email=$2, email_verified=true, updated_at=now() WHERE id=$1`, [accountId, email]);
-      return null;
-    }).catch((e) => {
-      if (isUniqueViolation(e)) return 'in_use';
-      throw e;
-    });
-    if (error === 'in_use') throw conflict('email_taken', 'This email is already linked to another account. Please use a different email.');
-    if (error === 'locked') throw new ApiError(429, 'otp_locked', 'Too many wrong tries. Please request a new code.');
-    if (error) throw badRequest('otp_invalid', 'That code is incorrect or has expired.');
-    return this.profile(accountId);
-  }
-
   /** Adds a Firebase-verified mobile number to the signed-in customer (for example after Google sign-in). */
   async attachPhone(accountId: string, idToken: string) {
     const id = await this.firebase.verify(idToken);
@@ -311,11 +240,11 @@ export class AuthService {
   }
 
   async profile(accountId: string): Promise<Profile> {
-    const r = await this.db.one<{ id: string; phone_e164: string | null; email: string | null; email_verified: boolean; display_name: string; roles: Role[] }>(
-      `SELECT a.id, a.phone_e164, a.email, a.email_verified, a.display_name,
+    const r = await this.db.one<{ id: string; phone_e164: string | null; email: string | null; display_name: string; roles: Role[] }>(
+      `SELECT a.id, a.phone_e164, a.email, a.display_name,
               COALESCE((SELECT array_agg(role_code ORDER BY role_code) FROM account_roles WHERE account_id=a.id), '{}')::text[] AS roles
          FROM accounts a WHERE a.id=$1`, [accountId]);
     if (!r) throw unauthorized();
-    return { id: r.id, phone: r.phone_e164, email: r.email, emailVerified: r.email !== null && r.email_verified, name: r.display_name, roles: r.roles };
+    return { id: r.id, phone: r.phone_e164, email: r.email, name: r.display_name, roles: r.roles };
   }
 }

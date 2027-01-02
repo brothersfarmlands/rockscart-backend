@@ -25,7 +25,7 @@ const CUSTOMERS = [
   { name: 'Neha Gupta', phone: '9000000103' },
 ];
 
-async function sampleOrders(db: Db, count: number) {
+async function sampleOrders(count: number) {
   const app = await createApp();
   try {
     await app.listen(0, '127.0.0.1');
@@ -45,10 +45,8 @@ async function sampleOrders(db: Db, count: number) {
     for (let i = 0; i < CUSTOMERS.length; i++) {
       const c = CUSTOMERS[i]!;
       const { devCode } = await call('/auth/otp/request', { phone: c.phone });
-      const { accessToken, profile } = await call('/auth/otp/verify', { phone: c.phone, code: devCode });
-      await call('/me', { name: c.name }, accessToken, 'PATCH');
-      // Made-up customers cannot read an email, so theirs counts as verified.
-      await db.query(`UPDATE accounts SET email=$2, email_verified=true WHERE id=$1`, [profile.id, `customer${i + 1}@test.rockscart.com`]);
+      const { accessToken } = await call('/auth/otp/verify', { phone: c.phone, code: devCode });
+      await call('/me', { name: c.name, email: `customer${i + 1}@test.rockscart.com` }, accessToken, 'PATCH');
       const saved = (await call('/me/addresses', undefined, accessToken)) as { id: string }[];
       const address = saved[0] ?? (await call('/me/addresses', {
         label: 'Home', recipientName: c.name, phone: c.phone, house: `Tower ${'ABC'[i]}, 10${i + 1}`,
@@ -83,7 +81,7 @@ async function main() {
       }
     });
     const waiting = (await db.one<{ n: number }>(`SELECT count(*)::int AS n FROM orders WHERE status='placed'`))!.n;
-    if (waiting < 6) await sampleOrders(db, 6 - waiting);
+    if (waiting < 6) await sampleOrders(6 - waiting);
     console.log('Test copy ready');
   } finally {
     await db.close();

@@ -19,8 +19,6 @@ export interface Config {
     /** MSG91 OTP API (v5): sends our own code with an approved DLT template. */
     msg91?: { authKey: string; templateId: string; apiBase: string };
   };
-  /** Brevo: sends the code that proves a customer's email address. */
-  email?: { brevoApiKey: string; from: string; fromName: string; apiBase: string };
   whatsapp: {
     webhookUrl?: string; webhookToken?: string;
     /** WhatsApp Cloud API (Meta) directly, without a relay. */
@@ -83,7 +81,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!env.SMS_WEBHOOK_URL && !env.TWOFACTOR_API_KEY && !(env.MSG91_AUTH_KEY && env.MSG91_TEMPLATE_ID)) {
       throw new Error('An SMS provider is required in production so customers receive their OTP: set TWOFACTOR_API_KEY, or MSG91_AUTH_KEY and MSG91_TEMPLATE_ID, or SMS_WEBHOOK_URL');
     }
-    if (!env.BREVO_API_KEY) throw new Error('An email provider is required in production so customers can verify their email before ordering: set BREVO_API_KEY and EMAIL_FROM');
   }
   const timezone = env.BUSINESS_TIMEZONE ?? 'Asia/Kolkata';
   try {
@@ -118,10 +115,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         apiBase: (env.MSG91_API_BASE ?? 'https://control.msg91.com').replace(/\/+$/, ''),
       } : undefined,
     },
-    email: env.BREVO_API_KEY ? {
-      brevoApiKey: env.BREVO_API_KEY.trim(), from: need(env, 'EMAIL_FROM').trim(), fromName: env.EMAIL_FROM_NAME?.trim() || 'RocksCart',
-      apiBase: (env.BREVO_API_BASE ?? 'https://api.brevo.com').replace(/\/+$/, ''),
-    } : undefined,
     whatsapp: {
       webhookUrl: env.WHATSAPP_WEBHOOK_URL || undefined, webhookToken: env.WHATSAPP_WEBHOOK_TOKEN || undefined,
       cloud: env.WHATSAPP_CLOUD_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID ? {

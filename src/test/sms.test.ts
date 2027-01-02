@@ -21,7 +21,7 @@ before(async () => {
 });
 after(() => server.close());
 
-const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x', JWT_SECRET: 'j'.repeat(40), OTP_SECRET: 'o'.repeat(40), BREVO_API_KEY: 'k', EMAIL_FROM: 'shop@example.com' };
+const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x', JWT_SECRET: 'j'.repeat(40), OTP_SECRET: 'o'.repeat(40) };
 
 test('production starts with 2Factor or MSG91 keys instead of an SMS relay', () => {
   assert.ok(loadConfig({ ...env, TWOFACTOR_API_KEY: 'k' }).sms.twoFactor);

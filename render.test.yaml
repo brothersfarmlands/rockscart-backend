@@ -44,11 +44,6 @@ services:
         generateValue: true
       - key: OTP_EXPOSE_DEV_CODE
         value: "true"
-      # Empty: the email code shows on the page. Set: the code is only sent by email.
-      - key: BREVO_API_KEY
-        sync: false
-      - key: EMAIL_FROM
-        value: info@brothersfarmlands.com
       - key: BOOTSTRAP_ADMIN_EMAIL
         value: info@brothersfarmlands.com
       - key: SEED_DEMO_STOCK
