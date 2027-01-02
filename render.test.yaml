@@ -50,6 +50,9 @@ services:
         value: "true"
       - key: FIREBASE_PROJECT_ID
         value: rockscart
+      # Empty: no SMS is sent. The code shows on the screen either way.
+      - key: RENFLAIR_API_KEY
+        sync: false
       - key: ONLINE_PAYMENTS
         value: demo
       - key: CORS_ORIGINS
